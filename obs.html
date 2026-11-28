@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <!-- Real-time Cloud Sync Client Libraries -->
+  <!-- Real-time Cloud Sync Client Libraries (Port 443 HTTPS WebRTC + MQTT) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.3.5/dist/mqtt.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --crimson: #e51d24;
@@ -2517,7 +2517,42 @@
           }
         };
 
-        // 2. High-speed WebSocket Cloud MQTT Broker Sync (cross-network, works on Vercel)
+        // 2. PeerJS Direct WebRTC Connection (Port 443 HTTPS - Sub-20ms latency)
+        let peer = null;
+        const activeConnections = [];
+
+        function initPeerJS() {
+          if (typeof Peer === 'undefined') {
+            setTimeout(initPeerJS, 400);
+            return;
+          }
+          const obsPeerId = 'mab-obs-' + roomCode;
+          try {
+            peer = new Peer(obsPeerId, { debug: 0 });
+
+            peer.on('open', (id) => {
+              console.log('OBS Peer ready on port 443:', id);
+            });
+
+            peer.on('connection', (conn) => {
+              activeConnections.push(conn);
+              conn.on('data', (data) => {
+                handleRemoteState(data);
+              });
+              conn.on('close', () => {
+                const idx = activeConnections.indexOf(conn);
+                if (idx !== -1) activeConnections.splice(idx, 1);
+              });
+            });
+
+            peer.on('error', (err) => {
+              console.warn('PeerJS notice:', err.type);
+            });
+          } catch (e) {}
+        }
+        initPeerJS();
+
+        // 3. Fallback High-speed WebSocket Cloud MQTT Broker
         const BROKERS = [
           'wss://broker.emqx.io:8084/mqtt',
           'wss://broker.hivemq.com:8884/mqtt'
@@ -2544,7 +2579,6 @@
             });
 
             mqttClient.on('connect', () => {
-              console.log('OBS connected to Cloud Sync Broker:', brokerUrl);
               mqttClient.subscribe(TOPIC_CONTROL, { qos: 1 });
             });
 
@@ -2564,37 +2598,36 @@
         }
         initMqtt();
 
-        // Broadcast telemetry (viewer count) to mobile remote every 3 seconds
-        setInterval(() => {
-          if (mqttClient && mqttClient.connected) {
-            mqttClient.publish(TOPIC_TELEMETRY, JSON.stringify({
-              count: arena.viewers.length
-            }), { qos: 0 });
+        // Broadcast telemetry (viewer count) to mobile remote
+        function broadcastTelemetry() {
+          const payload = { count: arena.viewers.length };
+          // WebRTC
+          for (const conn of activeConnections) {
+            try { conn.send(payload); } catch (e) {}
           }
-        }, 3000);
-
-        // 3. Supabase Realtime DB Channel (Optional)
-        const sbUrl = urlParams.get('supabase_url') || localStorage.getItem('mab_sb_url');
-        const sbKey = urlParams.get('supabase_key') || localStorage.getItem('mab_sb_key');
-        if (sbUrl && sbKey && typeof supabase !== 'undefined' && supabase.createClient) {
-          try {
-            const sb = supabase.createClient(sbUrl, sbKey);
-            const sbChan = sb.channel('mab_studio_' + roomCode);
-            sbChan.on('broadcast', { event: 'control' }, ({ payload }) => {
-              handleRemoteState(payload);
-            }).subscribe();
-
-            setInterval(() => {
-              sbChan.send({
-                type: 'broadcast',
-                event: 'telemetry',
-                payload: { count: arena.viewers.length }
-              });
-            }, 4000);
-          } catch (e) {}
+          // MQTT
+          if (mqttClient && mqttClient.connected) {
+            mqttClient.publish(TOPIC_TELEMETRY, JSON.stringify(payload), { qos: 0 });
+          }
         }
+        setInterval(broadcastTelemetry, 3000);
 
-        // 4. Server-Sent Events (SSE) fallback for Local Node Server
+        // 4. Fallback: Vercel / Node HTTP API Polling (every 2s)
+        let lastUpdatedTimestamp = 0;
+        setInterval(async () => {
+          try {
+            const res = await fetch('/api/state');
+            if (res.ok) {
+              const data = await res.json();
+              if (data && data.updatedAt && data.updatedAt > lastUpdatedTimestamp) {
+                lastUpdatedTimestamp = data.updatedAt;
+                handleRemoteState(data);
+              }
+            }
+          } catch (e) {}
+        }, 2000);
+
+        // 5. Server-Sent Events (SSE) fallback for Local Node Server
         try {
           const sse = new EventSource('/api/events');
           sse.onmessage = (e) => {

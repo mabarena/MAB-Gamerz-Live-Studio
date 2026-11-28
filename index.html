@@ -13,9 +13,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   
-  <!-- Real-time Cloud Sync Client Libraries -->
+  <!-- Zero-Config Real-Time Sync: PeerJS (WebRTC over HTTPS 443) + MQTT fallback -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.3.5/dist/mqtt.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
     :root {
@@ -107,6 +107,7 @@
       border: 1px solid rgba(16, 185, 129, 0.3);
       border-radius: 100px;
       padding: 4px 10px;
+      transition: all 0.2s;
     }
     .status-dot {
       width: 7px;
@@ -116,27 +117,16 @@
       box-shadow: 0 0 8px var(--green);
       animation: pulse 2s infinite;
     }
-    .status-pill.connecting {
+    .status-pill.waiting {
       background: rgba(234, 179, 8, 0.1);
       color: #eab308;
       border-color: rgba(234, 179, 8, 0.3);
     }
-    .status-pill.connecting .status-dot {
+    .status-pill.waiting .status-dot {
       background: #eab308;
       box-shadow: 0 0 8px #eab308;
     }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-
-    .btn-icon {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--card-border);
-      color: var(--text-dim);
-      border-radius: 8px;
-      padding: 5px 8px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-    }
 
     /* Copy OBS URL Banner */
     .obs-banner {
@@ -260,32 +250,6 @@
       color: #f87171;
     }
 
-    /* Modal */
-    .modal-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.85);
-      backdrop-filter: blur(8px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 1000;
-    }
-    .modal {
-      background: #111422;
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 18px;
-      width: 100%;
-      max-width: 420px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .modal-title { font-size: 15px; font-weight: 800; color: #fff; display: flex; justify-content: space-between; }
-    .modal-desc { font-size: 12px; color: var(--text-dim); line-height: 1.4; }
-
     /* Toast */
     #toast {
       position: fixed;
@@ -334,12 +298,10 @@
         <span>✏️</span>
       </button>
 
-      <div class="status-pill" id="status-pill">
+      <div class="status-pill waiting" id="status-pill">
         <div class="status-dot"></div>
-        <span id="conn-status">CLOUD SYNC</span>
+        <span id="conn-status">CONNECTING...</span>
       </div>
-
-      <button type="button" class="btn-icon" id="btn-open-db" title="Cloud Database Settings">⚙️ DB</button>
     </div>
   </header>
 
@@ -455,32 +417,6 @@
     </div>
   </div>
 
-  <!-- Database / Supabase Settings Modal -->
-  <div class="modal-overlay" id="db-modal">
-    <div class="modal">
-      <div class="modal-title">
-        <span>Cloud Database Settings</span>
-        <button type="button" id="btn-close-db" style="background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer;">✕</button>
-      </div>
-      <div class="modal-desc">
-        Zero-config Realtime Cloud Sync is already active via high-speed WebSockets. If you also want to hook up your own <strong>Supabase</strong> project, enter your credentials below:
-      </div>
-      <div>
-        <label style="font-size:11px; color:var(--text-dim); display:block; margin-bottom:4px;">Supabase URL</label>
-        <input type="text" id="input-sb-url" class="text-box" style="width:100%;" placeholder="https://xyzcompany.supabase.co" />
-      </div>
-      <div>
-        <label style="font-size:11px; color:var(--text-dim); display:block; margin-bottom:4px;">Supabase Anon Key</label>
-        <input type="password" id="input-sb-key" class="text-box" style="width:100%;" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
-      </div>
-      <div style="display:flex; gap:8px; margin-top:6px;">
-        <button type="button" class="action-btn" id="btn-save-db" style="flex:1; background:var(--crimson); border-color:var(--crimson); color:#fff;">Save & Sync</button>
-        <button type="button" class="action-btn" id="btn-clear-db">Clear DB</button>
-      </div>
-      <div id="db-status-msg" style="font-size:11px; font-family:var(--mono); color:#10b981; text-align:center;"></div>
-    </div>
-  </div>
-
   <div id="toast">Copied to clipboard!</div>
 
   <script>
@@ -502,7 +438,7 @@
       if (labelRoomCode) labelRoomCode.textContent = roomCode;
 
       document.getElementById('btn-room-pill').addEventListener('click', () => {
-        const input = prompt('Enter your unique Stream Room Code (alphanumeric):', roomCode);
+        const input = prompt('Enter your Stream Room Code:', roomCode);
         if (input) {
           const clean = input.toLowerCase().replace(/[^a-z0-9_-]/g, '');
           if (clean && clean !== roomCode) {
@@ -559,7 +495,16 @@
           });
       });
 
-      // Local BroadcastChannel for same-device tabs
+      function updateStatus(text, isLive) {
+        const statusEl = document.getElementById('conn-status');
+        const pillEl = document.getElementById('status-pill');
+        if (statusEl) statusEl.textContent = text;
+        if (pillEl) {
+          pillEl.classList.toggle('waiting', !isLive);
+        }
+      }
+
+      // 1. Same-device local BroadcastChannel
       const localChannel = new BroadcastChannel('mab_studio_sync_' + roomCode);
       localChannel.onmessage = (event) => {
         if (event.data?.type === 'state_update') {
@@ -569,127 +514,118 @@
         }
       };
 
-      // ---------- Realtime Cloud Sync via Secure WebSocket MQTT Broker ----------
+      // 2. PeerJS Direct WebRTC Connection (Port 443 HTTPS - Works on 4G/5G mobile)
+      let peer = null;
+      let peerConn = null;
+
+      function initPeerJS() {
+        if (typeof Peer === 'undefined') {
+          setTimeout(initPeerJS, 400);
+          return;
+        }
+
+        const remotePeerId = 'mab-rem-' + roomCode + '-' + Math.random().toString(36).substring(2, 7);
+        try {
+          peer = new Peer(remotePeerId, { debug: 0 });
+
+          peer.on('open', () => {
+            connectToObs();
+          });
+
+          peer.on('error', (err) => {
+            // If disconnected, retry
+            setTimeout(connectToObs, 3000);
+          });
+        } catch (e) {}
+      }
+
+      function connectToObs() {
+        if (!peer || peer.destroyed) return;
+        const targetObsId = 'mab-obs-' + roomCode;
+
+        peerConn = peer.connect(targetObsId, { reliable: true });
+
+        peerConn.on('open', () => {
+          updateStatus('OBS CONNECTED', true);
+          // Send initial state to OBS
+          peerConn.send(state);
+        });
+
+        peerConn.on('data', (data) => {
+          if (data && data.count !== undefined) {
+            document.getElementById('arena-count').textContent = `👥 ${data.count} Viewers`;
+          }
+        });
+
+        peerConn.on('close', () => {
+          updateStatus('CLOUD READY', false);
+          setTimeout(connectToObs, 2500);
+        });
+      }
+      initPeerJS();
+
+      // 3. Fallback MQTT Cloud Broker (EMQX & HiveMQ)
       const BROKERS = [
         'wss://broker.emqx.io:8084/mqtt',
         'wss://broker.hivemq.com:8884/mqtt'
       ];
       let brokerIdx = 0;
       let mqttClient = null;
-
       const TOPIC_CONTROL = `mab/studio/${roomCode}/control`;
       const TOPIC_TELEMETRY = `mab/studio/${roomCode}/telemetry`;
 
-      function updateStatus(text, isLive) {
-        const statusEl = document.getElementById('conn-status');
-        const pillEl = document.getElementById('status-pill');
-        if (statusEl) statusEl.textContent = text;
-        if (pillEl) {
-          pillEl.classList.toggle('connecting', !isLive);
-        }
-      }
-
       function initMqtt() {
         if (typeof mqtt === 'undefined') {
-          console.warn('MQTT SDK loading...');
           setTimeout(initMqtt, 500);
           return;
         }
 
-        const brokerUrl = BROKERS[brokerIdx];
-        const clientId = 'remote_' + roomCode + '_' + Math.random().toString(16).slice(2, 8);
-
         try {
-          mqttClient = mqtt.connect(brokerUrl, {
-            clientId,
+          mqttClient = mqtt.connect(BROKERS[brokerIdx], {
+            clientId: 'rem_' + roomCode + '_' + Math.random().toString(16).slice(2, 7),
             clean: true,
-            connectTimeout: 4000,
-            reconnectPeriod: 3000
+            connectTimeout: 4000
           });
 
           mqttClient.on('connect', () => {
-            updateStatus('CLOUD SYNC', true);
+            if (!peerConn || !peerConn.open) {
+              updateStatus('CLOUD SYNC', true);
+            }
             mqttClient.subscribe(TOPIC_TELEMETRY, { qos: 0 });
-            // Publish initial state retain so OBS picks it up
             mqttClient.publish(TOPIC_CONTROL, JSON.stringify(state), { retain: true, qos: 1 });
           });
 
-          mqttClient.on('message', (topic, message) => {
+          mqttClient.on('message', (topic, msg) => {
             try {
-              const data = JSON.parse(message.toString());
-              if (topic === TOPIC_TELEMETRY) {
-                if (data.count !== undefined) {
-                  document.getElementById('arena-count').textContent = `👥 ${data.count} Viewers`;
-                }
+              const data = JSON.parse(msg.toString());
+              if (data && data.count !== undefined) {
+                document.getElementById('arena-count').textContent = `👥 ${data.count} Viewers`;
               }
             } catch (e) {}
           });
-
-          mqttClient.on('offline', () => {
-            updateStatus('RECONNECTING', false);
-          });
-
-          mqttClient.on('error', () => {
-            // Failover to secondary broker
-            brokerIdx = (brokerIdx + 1) % BROKERS.length;
-          });
-        } catch (err) {
-          console.error('MQTT Init error:', err);
-        }
+        } catch (err) {}
       }
       initMqtt();
-
-      // ---------- Supabase Realtime DB Integration (Optional) ----------
-      let supabaseClient = null;
-      let supabaseChannel = null;
-
-      function initSupabase() {
-        const sbUrl = localStorage.getItem('mab_sb_url');
-        const sbKey = localStorage.getItem('mab_sb_key');
-
-        if (sbUrl && sbKey && typeof supabase !== 'undefined' && supabase.createClient) {
-          try {
-            supabaseClient = supabase.createClient(sbUrl, sbKey);
-            supabaseChannel = supabaseClient.channel('mab_studio_' + roomCode);
-            supabaseChannel.on('broadcast', { event: 'telemetry' }, ({ payload }) => {
-              if (payload?.count !== undefined) {
-                document.getElementById('arena-count').textContent = `👥 ${payload.count} Viewers`;
-              }
-            }).subscribe((status) => {
-              if (status === 'SUBSCRIBED') {
-                updateStatus('SUPABASE SYNC', true);
-              }
-            });
-          } catch (e) {
-            console.error('Supabase init error:', e);
-          }
-        }
-      }
-      initSupabase();
 
       // Broadcast State Update across All Transports
       async function broadcastState(updates) {
         Object.assign(state, updates);
         syncUIFromState(state);
 
-        // 1. Same-device local BroadcastChannel
+        // A. Direct WebRTC to OBS (Fastest, ~15ms)
+        if (peerConn && peerConn.open) {
+          try { peerConn.send(state); } catch (e) {}
+        }
+
+        // B. Same-device Local BroadcastChannel
         localChannel.postMessage({ type: 'state_update', state });
 
-        // 2. High-speed WebSocket Cloud MQTT Broker (Retained state)
+        // C. Cloud MQTT WebSockets (Retained State)
         if (mqttClient && mqttClient.connected) {
           mqttClient.publish(TOPIC_CONTROL, JSON.stringify(state), { retain: true, qos: 1 });
         }
 
-        // 3. Supabase Realtime broadcast (if configured)
-        if (supabaseChannel) {
-          supabaseChannel.send({
-            type: 'broadcast',
-            event: 'control',
-            payload: state
-          });
-        }
-
-        // 4. Vercel Serverless / Node Server API POST
+        // D. Vercel Serverless / KV REST API POST
         try {
           fetch('/api/state', {
             method: 'POST',
@@ -768,48 +704,6 @@
       document.getElementById('btn-zoom-reset').addEventListener('click', () => {
         broadcastState({ zoomReset: 1.0 });
         showToast('Camera reset to 100%');
-      });
-
-      // Supabase Modal Handlers
-      const dbModal = document.getElementById('db-modal');
-      const btnOpenDb = document.getElementById('btn-open-db');
-      const btnCloseDb = document.getElementById('btn-close-db');
-      const inputSbUrl = document.getElementById('input-sb-url');
-      const inputSbKey = document.getElementById('input-sb-key');
-      const btnSaveDb = document.getElementById('btn-save-db');
-      const btnClearDb = document.getElementById('btn-clear-db');
-      const dbStatusMsg = document.getElementById('db-status-msg');
-
-      btnOpenDb.addEventListener('click', () => {
-        inputSbUrl.value = localStorage.getItem('mab_sb_url') || '';
-        inputSbKey.value = localStorage.getItem('mab_sb_key') || '';
-        dbStatusMsg.textContent = localStorage.getItem('mab_sb_url') ? 'Supabase is configured!' : 'Using Default Cloud Sync (MQTT)';
-        dbModal.style.display = 'flex';
-      });
-
-      btnCloseDb.addEventListener('click', () => { dbModal.style.display = 'none'; });
-
-      btnSaveDb.addEventListener('click', () => {
-        const u = inputSbUrl.value.trim();
-        const k = inputSbKey.value.trim();
-        if (u && k) {
-          localStorage.setItem('mab_sb_url', u);
-          localStorage.setItem('mab_sb_key', k);
-          dbStatusMsg.textContent = 'Saved! Connecting Supabase...';
-          initSupabase();
-          setTimeout(() => { dbModal.style.display = 'none'; showToast('Supabase connected!'); }, 1000);
-        } else {
-          alert('Please enter both Supabase URL and Anon Key');
-        }
-      });
-
-      btnClearDb.addEventListener('click', () => {
-        localStorage.removeItem('mab_sb_url');
-        localStorage.removeItem('mab_sb_key');
-        supabaseClient = null;
-        supabaseChannel = null;
-        dbStatusMsg.textContent = 'Cleared. Using Cloud WebSocket Sync';
-        showToast('Reset to Default Cloud Sync');
       });
 
     })();
