@@ -1,4 +1,5 @@
 {
+  "cleanUrls": true,
   "rewrites": [
     { "source": "/obs", "destination": "/obs.html" },
     { "source": "/remote", "destination": "/index.html" },

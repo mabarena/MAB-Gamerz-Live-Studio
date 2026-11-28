@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MAB Studio Remote</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#ff1a2d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  
+  <!-- Zero-Config Real-Time Sync: PeerJS (WebRTC over HTTPS 443) + MQTT fallback -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.3.5/dist/mqtt.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #07080f;
+      --card-bg: rgba(18, 21, 35, 0.82);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --crimson: #ff1a2d;
+      --crimson-glow: rgba(255, 26, 45, 0.45);
+      --cyan: #00f3ff;
+      --cyan-glow: rgba(0, 243, 255, 0.35);
+      --green: #10b981;
+      --green-glow: rgba(16, 185, 129, 0.4);
+      --text: #ffffff;
+      --text-dim: #94a3b8;
+      --text-muted: #64748b;
+      --font: 'Inter', -apple-system, sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 12px 40px;
+      user-select: none;
+    }
+
+    /* Top Bar */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--card-border);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+    }
+    .brand-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+    .brand-title span { color: var(--crimson); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .room-pill {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      border: 1px solid var(--card-border);
+      border-radius: 100px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    .room-pill:active { background: rgba(255, 255, 255, 0.15); }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      background: rgba(16, 185, 129, 0.1);
+      color: var(--green);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: 100px;
+      padding: 4px 10px;
+      transition: all 0.2s;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 2s infinite;
+    }
+    .status-pill.waiting {
+      background: rgba(234, 179, 8, 0.1);
+      color: #eab308;
+      border-color: rgba(234, 179, 8, 0.3);
+    }
+    .status-pill.waiting .status-dot {
+      background: #eab308;
+      box-shadow: 0 0 8px #eab308;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* Copy OBS URL Banner */
+    .obs-banner {
+      background: linear-gradient(135deg, rgba(255, 26, 45, 0.16), rgba(0, 243, 255, 0.12));
+      border: 1px solid rgba(255, 26, 45, 0.35);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .obs-banner:active { transform: scale(0.98); }
+    .obs-info { display: flex; flex-direction: column; gap: 2px; }
+    .obs-label { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+    .obs-value { font-family: var(--mono); font-size: 11px; color: #fff; font-weight: 600; word-break: break-all; }
+    .btn-copy {
+      background: var(--crimson);
+      color: #fff;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 0 12px var(--crimson-glow);
+      white-space: nowrap;
+      margin-left: 8px;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 13px;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Grids & Buttons */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+    .ctrl-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 13px 8px;
+      border-radius: 10px;
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: all 0.15s ease;
+      touch-action: manipulation;
+    }
+    .ctrl-btn:active { transform: scale(0.96); }
+    .ctrl-btn.active {
+      background: linear-gradient(135deg, rgba(255, 26, 45, 0.35), rgba(255, 26, 45, 0.15));
+      border-color: var(--crimson);
+      color: #fff;
+      box-shadow: 0 0 16px var(--crimson-glow);
+    }
+    .ctrl-btn .sub {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+    .ctrl-btn.active .sub { color: #fecdd3; }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+    .text-box {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #fff;
+      font-family: var(--font);
+      font-size: 13px;
+      outline: none;
+    }
+    .text-box:focus { border-color: var(--cyan); box-shadow: 0 0 10px var(--cyan-glow); }
+    .action-btn {
+      background: rgba(0, 243, 255, 0.12);
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      color: var(--cyan);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .action-btn:active { transform: scale(0.96); }
+    .action-btn.danger {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #f87171;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #0f172a;
+      border: 1px solid var(--cyan);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 100px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5), 0 0 15px var(--cyan-glow);
+      pointer-events: none;
+      transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 9999;
+      white-space: nowrap;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <header>
+    <div class="brand">
+      <svg class="brand-logo" viewBox="0 0 40 40">
+        <defs>
+          <linearGradient id="logo-g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ff1a2d"/>
+            <stop offset="100%" stop-color="#00f3ff"/>
+          </linearGradient>
+        </defs>
+        <rect width="40" height="40" rx="9" fill="#0d101d"/>
+        <path d="M10 28 L10 12 L17 21 L23 12 L23 28" stroke="url(#logo-g)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="30" cy="20" r="3" fill="#00f3ff"/>
+      </svg>
+      <div class="brand-title">MAB <span>STUDIO</span></div>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="room-pill" id="btn-room-pill" title="Click to change Room Code">
+        <span>Room:</span>
+        <strong id="label-room-code" style="color:var(--cyan);">mab-arena</strong>
+        <span>✏️</span>
+      </button>
+
+      <div class="status-pill waiting" id="status-pill">
+        <div class="status-dot"></div>
+        <span id="conn-status">CONNECTING...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Copy OBS URL Banner -->
+  <div class="obs-banner" id="btn-copy-obs">
+    <div class="obs-info">
+      <div class="obs-label">OBS Browser Source URL (Tap to Copy)</div>
+      <div class="obs-value" id="obs-url-text">Loading URL...</div>
+    </div>
+    <button type="button" class="btn-copy">📋 Copy</button>
+  </div>
+
+  <!-- Card 1: Broadcast Scenes -->
+  <div class="card">
+    <div class="card-title">Broadcast Scene Switcher</div>
+    <div class="grid-2" style="margin-bottom: 8px;">
+      <button class="ctrl-btn" data-type="scene" data-val="1">
+        <span>Scene 1</span>
+        <span class="sub">Starting Soon</span>
+      </button>
+      <button class="ctrl-btn" data-type="scene" data-val="2">
+        <span>Scene 2</span>
+        <span class="sub">BRB / Intermission</span>
+      </button>
+    </div>
+    <div class="grid-2">
+      <button class="ctrl-btn" data-type="scene" data-val="3">
+        <span>Scene 3</span>
+        <span class="sub">Stream Ending</span>
+      </button>
+      <button class="ctrl-btn active" data-type="scene" data-val="arena">
+        <span>Scene 4 (3D Arena)</span>
+        <span class="sub">Live Viewer World</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Card 2: Stream Status Mode -->
+  <div class="card">
+    <div class="card-title">Stream Status Mode</div>
+    <div class="grid-3">
+      <button class="ctrl-btn active" data-type="mode" data-val="starting">
+        <span>Starting</span>
+        <span class="sub">Soon</span>
+      </button>
+      <button class="ctrl-btn" data-type="mode" data-val="brb">
+        <span>BRB</span>
+        <span class="sub">Interval</span>
+      </button>
+      <button class="ctrl-btn" data-type="mode" data-val="ending">
+        <span>Ending</span>
+        <span class="sub">Stream Over</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Card 3: Countdown Timer -->
+  <div class="card">
+    <div class="card-title">
+      <span>Countdown Timer</span>
+      <span id="timer-status" style="font-family:var(--mono); color:var(--cyan);">05:00</span>
+    </div>
+    <div class="grid-4">
+      <button class="ctrl-btn" data-type="timer" data-val="0">Off</button>
+      <button class="ctrl-btn" data-type="timer" data-val="3">3m</button>
+      <button class="ctrl-btn active" data-type="timer" data-val="5">5m</button>
+      <button class="ctrl-btn" data-type="timer" data-val="10">10m</button>
+    </div>
+    <div style="margin-top:8px;">
+      <button type="button" class="action-btn" id="btn-reset-timer" style="width:100%;">🔄 Reset Timer to Preset</button>
+    </div>
+  </div>
+
+  <!-- Card 4: Subtitle Note -->
+  <div class="card">
+    <div class="card-title">Interval Note / Subtitle</div>
+    <div class="input-row">
+      <input type="text" id="input-custom-msg" class="text-box" placeholder="e.g. Chai Break — 2 min mein wapas!" />
+      <button type="button" class="action-btn" id="btn-save-msg">Set</button>
+    </div>
+  </div>
+
+  <!-- Card 5: YouTube Live Chat Connect -->
+  <div class="card">
+    <div class="card-title">
+      <span>YouTube Live Chat</span>
+      <span id="yt-status" style="font-size:11px; color:var(--text-muted);">Not Connected</span>
+    </div>
+    <div class="input-row">
+      <input type="text" id="input-yt-live" class="text-box" placeholder="Video ID or Live Stream URL" />
+      <button type="button" class="action-btn" id="btn-connect-yt">Connect</button>
+    </div>
+  </div>
+
+  <!-- Card 6: 3D Viewer Arena Controls -->
+  <div class="card">
+    <div class="card-title">
+      <span>3D Arena Controls</span>
+      <span id="arena-count" style="font-family:var(--mono); color:#22d3ee;">👥 0 Viewers</span>
+    </div>
+    <div style="margin-bottom:8px;">
+      <button type="button" class="action-btn danger" id="btn-clear-arena" style="width:100%; padding:12px;">
+        🧹 Clear All Avatars (Reset to 0)
+      </button>
+    </div>
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-top:8px;">
+      <span style="font-size:12px; color:var(--text-dim);">Camera Zoom:</span>
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="action-btn" id="btn-zoom-out" style="padding:6px 12px;">−</button>
+        <button type="button" class="action-btn" id="btn-zoom-reset" style="padding:6px 12px;">100%</button>
+        <button type="button" class="action-btn" id="btn-zoom-in" style="padding:6px 12px;">+</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast">Copied to clipboard!</div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Service Worker registration
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+
+      // Room Management
+      const urlParams = new URLSearchParams(window.location.search);
+      let roomCode = urlParams.get('room') || localStorage.getItem('mab_room_code') || 'mab-arena';
+      roomCode = roomCode.toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'mab-arena';
+      localStorage.setItem('mab_room_code', roomCode);
+
+      const labelRoomCode = document.getElementById('label-room-code');
+      if (labelRoomCode) labelRoomCode.textContent = roomCode;
+
+      document.getElementById('btn-room-pill').addEventListener('click', () => {
+        const input = prompt('Enter your Stream Room Code:', roomCode);
+        if (input) {
+          const clean = input.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+          if (clean && clean !== roomCode) {
+            localStorage.setItem('mab_room_code', clean);
+            const newUrl = new URL(window.location.href);
+            newUrl.searchParams.set('room', clean);
+            window.location.href = newUrl.toString();
+          }
+        }
+      });
+
+      // Live State
+      const state = {
+        scene: 'arena',
+        palette: 'dynamic',
+        mode: 'starting',
+        timerMin: 5,
+        customMsg: '',
+        ytLive: '',
+        dummyViewers: false,
+        arenaZoom: 1.0
+      };
+
+      // Toast feedback
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      // OBS URL Builder
+      function getObsUrl() {
+        const origin = window.location.origin;
+        return `${origin}/obs?room=${encodeURIComponent(roomCode)}&clean=1`;
+      }
+
+      const obsUrlText = document.getElementById('obs-url-text');
+      if (obsUrlText) obsUrlText.textContent = getObsUrl();
+
+      document.getElementById('btn-copy-obs').addEventListener('click', () => {
+        const url = getObsUrl();
+        navigator.clipboard.writeText(url).then(() => showToast('📋 OBS URL copied! Paste in OBS Browser Source.'))
+          .catch(() => {
+            const ta = document.createElement('textarea');
+            ta.value = url;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('📋 OBS URL copied!');
+          });
+      });
+
+      function updateStatus(text, isLive) {
+        const statusEl = document.getElementById('conn-status');
+        const pillEl = document.getElementById('status-pill');
+        if (statusEl) statusEl.textContent = text;
+        if (pillEl) {
+          pillEl.classList.toggle('waiting', !isLive);
+        }
+      }
+
+      // 1. Same-device local BroadcastChannel
+      const localChannel = new BroadcastChannel('mab_studio_sync_' + roomCode);
+      localChannel.onmessage = (event) => {
+        if (event.data?.type === 'state_update') {
+          syncUIFromState(event.data.state);
+        } else if (event.data?.type === 'arena_count') {
+          document.getElementById('arena-count').textContent = `👥 ${event.data.count} Viewers`;
+        }
+      };
+
+      // 2. PeerJS Direct WebRTC Connection (Port 443 HTTPS - Works on 4G/5G mobile)
+      let peer = null;
+      let peerConn = null;
+
+      function initPeerJS() {
+        if (typeof Peer === 'undefined') {
+          setTimeout(initPeerJS, 400);
+          return;
+        }
+
+        const remotePeerId = 'mab-rem-' + roomCode + '-' + Math.random().toString(36).substring(2, 7);
+        try {
+          peer = new Peer(remotePeerId, { debug: 0 });
+
+          peer.on('open', () => {
+            connectToObs();
+          });
+
+          peer.on('error', (err) => {
+            // If disconnected, retry
+            setTimeout(connectToObs, 3000);
+          });
+        } catch (e) {}
+      }
+
+      function connectToObs() {
+        if (!peer || peer.destroyed) return;
+        const targetObsId = 'mab-obs-' + roomCode;
+
+        peerConn = peer.connect(targetObsId, { reliable: true });
+
+        peerConn.on('open', () => {
+          updateStatus('OBS CONNECTED', true);
+          // Send initial state to OBS
+          peerConn.send(state);
+        });
+
+        peerConn.on('data', (data) => {
+          if (data && data.count !== undefined) {
+            document.getElementById('arena-count').textContent = `👥 ${data.count} Viewers`;
+          }
+        });
+
+        peerConn.on('close', () => {
+          updateStatus('CLOUD READY', false);
+          setTimeout(connectToObs, 2500);
+        });
+      }
+      initPeerJS();
+
+      // 3. Fallback MQTT Cloud Broker (EMQX & HiveMQ)
+      const BROKERS = [
+        'wss://broker.emqx.io:8084/mqtt',
+        'wss://broker.hivemq.com:8884/mqtt'
+      ];
+      let brokerIdx = 0;
+      let mqttClient = null;
+      const TOPIC_CONTROL = `mab/studio/${roomCode}/control`;
+      const TOPIC_TELEMETRY = `mab/studio/${roomCode}/telemetry`;
+
+      function initMqtt() {
+        if (typeof mqtt === 'undefined') {
+          setTimeout(initMqtt, 500);
+          return;
+        }
+
+        try {
+          mqttClient = mqtt.connect(BROKERS[brokerIdx], {
+            clientId: 'rem_' + roomCode + '_' + Math.random().toString(16).slice(2, 7),
+            clean: true,
+            connectTimeout: 4000
+          });
+
+          mqttClient.on('connect', () => {
+            if (!peerConn || !peerConn.open) {
+              updateStatus('CLOUD SYNC', true);
+            }
+            mqttClient.subscribe(TOPIC_TELEMETRY, { qos: 0 });
+            mqttClient.publish(TOPIC_CONTROL, JSON.stringify(state), { retain: true, qos: 1 });
+          });
+
+          mqttClient.on('message', (topic, msg) => {
+            try {
+              const data = JSON.parse(msg.toString());
+              if (data && data.count !== undefined) {
+                document.getElementById('arena-count').textContent = `👥 ${data.count} Viewers`;
+              }
+            } catch (e) {}
+          });
+        } catch (err) {}
+      }
+      initMqtt();
+
+      // Broadcast State Update across All Transports
+      async function broadcastState(updates) {
+        Object.assign(state, updates);
+        syncUIFromState(state);
+
+        // A. Direct WebRTC to OBS (Fastest, ~15ms)
+        if (peerConn && peerConn.open) {
+          try { peerConn.send(state); } catch (e) {}
+        }
+
+        // B. Same-device Local BroadcastChannel
+        localChannel.postMessage({ type: 'state_update', state });
+
+        // C. Cloud MQTT WebSockets (Retained State)
+        if (mqttClient && mqttClient.connected) {
+          mqttClient.publish(TOPIC_CONTROL, JSON.stringify(state), { retain: true, qos: 1 });
+        }
+
+        // D. Vercel Serverless / KV REST API POST
+        try {
+          fetch('/api/state', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state)
+          }).catch(() => {});
+        } catch (e) {}
+      }
+
+      function syncUIFromState(s) {
+        if (!s) return;
+        Object.assign(state, s);
+
+        document.querySelectorAll('[data-type="scene"]').forEach(b => {
+          b.classList.toggle('active', b.dataset.val === state.scene);
+        });
+        document.querySelectorAll('[data-type="mode"]').forEach(b => {
+          b.classList.toggle('active', b.dataset.val === state.mode);
+        });
+        document.querySelectorAll('[data-type="timer"]').forEach(b => {
+          b.classList.toggle('active', b.dataset.val === String(state.timerMin));
+        });
+
+        const msgInput = document.getElementById('input-custom-msg');
+        if (msgInput && document.activeElement !== msgInput) msgInput.value = state.customMsg || '';
+
+        const ytInput = document.getElementById('input-yt-live');
+        if (ytInput && document.activeElement !== ytInput && state.ytLive) {
+          ytInput.value = state.ytLive;
+          document.getElementById('yt-status').textContent = 'Connected: ' + state.ytLive.slice(0, 11);
+          document.getElementById('yt-status').style.color = '#22d3ee';
+        }
+      }
+
+      // Button Handlers
+      document.querySelectorAll('.ctrl-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const type = btn.dataset.type;
+          const val = btn.dataset.val;
+          if (type === 'scene') broadcastState({ scene: val });
+          else if (type === 'mode') broadcastState({ mode: val });
+          else if (type === 'timer') broadcastState({ timerMin: parseInt(val, 10), timerReset: Date.now() });
+        });
+      });
+
+      document.getElementById('btn-reset-timer').addEventListener('click', () => {
+        broadcastState({ timerReset: Date.now() });
+        showToast('Timer Reset');
+      });
+
+      document.getElementById('btn-save-msg').addEventListener('click', () => {
+        const val = document.getElementById('input-custom-msg').value.trim();
+        broadcastState({ customMsg: val });
+        showToast('Subtitle updated on OBS screen');
+      });
+
+      document.getElementById('btn-connect-yt').addEventListener('click', () => {
+        const val = document.getElementById('input-yt-live').value.trim();
+        if (!val) { showToast('Please enter YouTube Video ID or URL'); return; }
+        broadcastState({ ytLive: val });
+        showToast('Connecting YouTube Live Chat...');
+      });
+
+      document.getElementById('btn-clear-arena').addEventListener('click', () => {
+        broadcastState({ clearArena: Date.now() });
+        localChannel.postMessage({ type: 'clear_arena' });
+        showToast('3D Arena cleared (0 viewers)');
+      });
+
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        broadcastState({ zoomDelta: -0.15 });
+      });
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        broadcastState({ zoomDelta: 0.15 });
+      });
+      document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+        broadcastState({ zoomReset: 1.0 });
+        showToast('Camera reset to 100%');
+      });
+
+    })();
+  </script>
+</body>
+</html>

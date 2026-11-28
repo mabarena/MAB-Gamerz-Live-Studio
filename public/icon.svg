@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0c16"/>
+      <stop offset="100%" stop-color="#141727"/>
+    </linearGradient>
+    <linearGradient id="neonRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff334b"/>
+      <stop offset="100%" stop-color="#b90014"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="none" stroke="#ff334b" stroke-width="8" opacity="0.4"/>
+  <!-- Gamepad / M Logo -->
+  <path d="M140 320 L180 200 L256 260 L332 200 L372 320" fill="none" stroke="url(#neonRed)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="170" r="26" fill="#00f3ff"/>
+  <circle cx="170" cy="340" r="14" fill="#ff334b"/>
+  <circle cx="342" cy="340" r="14" fill="#ff334b"/>
+</svg>
