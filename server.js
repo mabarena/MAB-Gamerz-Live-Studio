@@ -165,8 +165,8 @@ const server = http.createServer((req, res) => {
 
   // Routes
   let reqPath = parsed.pathname;
-  if (reqPath === '/' || reqPath === '/remote' || reqPath === '/control') reqPath = '/index.html';
-  else if (reqPath === '/obs' || reqPath === '/overlay') reqPath = '/obs.html';
+  if (reqPath === '/' || reqPath === '/remote' || reqPath === '/remote/' || reqPath === '/control') reqPath = '/index.html';
+  else if (reqPath === '/obs' || reqPath === '/obs/' || reqPath === '/overlay') reqPath = '/obs/index.html';
 
   let filePath = path.join(__dirname, reqPath);
   fs.readFile(filePath, (err, data) => {
