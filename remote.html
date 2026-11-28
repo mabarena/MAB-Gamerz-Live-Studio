@@ -12,6 +12,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  
+  <!-- Real-time Cloud Sync Client Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.3.5/dist/mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <style>
     :root {
       --bg: #07080f;
@@ -21,6 +26,8 @@
       --crimson-glow: rgba(255, 26, 45, 0.45);
       --cyan: #00f3ff;
       --cyan-glow: rgba(0, 243, 255, 0.35);
+      --green: #10b981;
+      --green-glow: rgba(16, 185, 129, 0.4);
       --text: #ffffff;
       --text-dim: #94a3b8;
       --text-muted: #64748b;
@@ -36,7 +43,7 @@
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      padding: 14px 14px 40px;
+      padding: 12px 12px 40px;
       user-select: none;
     }
 
@@ -48,6 +55,8 @@
       margin-bottom: 12px;
       padding-bottom: 10px;
       border-bottom: 1px solid var(--card-border);
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .brand {
       display: flex;
@@ -60,20 +69,42 @@
       border-radius: 8px;
     }
     .brand-title {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
       letter-spacing: -0.3px;
     }
     .brand-title span { color: var(--crimson); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .room-pill {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      border: 1px solid var(--card-border);
+      border-radius: 100px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    .room-pill:active { background: rgba(255, 255, 255, 0.15); }
+
     .status-pill {
       display: flex;
       align-items: center;
       gap: 6px;
       font-family: var(--mono);
       font-size: 11px;
-      background: rgba(0, 243, 255, 0.1);
-      color: var(--cyan);
-      border: 1px solid rgba(0, 243, 255, 0.25);
+      background: rgba(16, 185, 129, 0.1);
+      color: var(--green);
+      border: 1px solid rgba(16, 185, 129, 0.3);
       border-radius: 100px;
       padding: 4px 10px;
     }
@@ -81,11 +112,31 @@
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: var(--cyan);
-      box-shadow: 0 0 8px var(--cyan);
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
       animation: pulse 2s infinite;
     }
+    .status-pill.connecting {
+      background: rgba(234, 179, 8, 0.1);
+      color: #eab308;
+      border-color: rgba(234, 179, 8, 0.3);
+    }
+    .status-pill.connecting .status-dot {
+      background: #eab308;
+      box-shadow: 0 0 8px #eab308;
+    }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .btn-icon {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      color: var(--text-dim);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
 
     /* Copy OBS URL Banner */
     .obs-banner {
@@ -96,24 +147,26 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       cursor: pointer;
       transition: all 0.2s;
     }
     .obs-banner:active { transform: scale(0.98); }
     .obs-info { display: flex; flex-direction: column; gap: 2px; }
     .obs-label { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
-    .obs-value { font-family: var(--mono); font-size: 12px; color: #fff; font-weight: 600; }
+    .obs-value { font-family: var(--mono); font-size: 11px; color: #fff; font-weight: 600; word-break: break-all; }
     .btn-copy {
       background: var(--crimson);
       color: #fff;
       border: none;
-      padding: 8px 14px;
+      padding: 8px 12px;
       border-radius: 8px;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
       box-shadow: 0 0 12px var(--crimson-glow);
+      white-space: nowrap;
+      margin-left: 8px;
     }
 
     /* Cards */
@@ -121,11 +174,11 @@
       background: var(--card-bg);
       border: 1px solid var(--card-border);
       border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 12px;
+      padding: 13px;
+      margin-bottom: 10px;
     }
     .card-title {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       color: var(--text-dim);
       text-transform: uppercase;
@@ -145,7 +198,7 @@
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--card-border);
       color: var(--text);
-      padding: 14px 10px;
+      padding: 13px 8px;
       border-radius: 10px;
       font-family: var(--font);
       font-size: 13px;
@@ -155,40 +208,46 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 3px;
       transition: all 0.15s ease;
       touch-action: manipulation;
     }
-    .ctrl-btn .sub { font-size: 10px; font-weight: 500; color: var(--text-muted); }
     .ctrl-btn:active { transform: scale(0.96); }
     .ctrl-btn.active {
-      background: rgba(255, 26, 45, 0.2);
+      background: linear-gradient(135deg, rgba(255, 26, 45, 0.35), rgba(255, 26, 45, 0.15));
       border-color: var(--crimson);
       color: #fff;
       box-shadow: 0 0 16px var(--crimson-glow);
     }
-    .ctrl-btn.active .sub { color: rgba(255, 255, 255, 0.8); }
+    .ctrl-btn .sub {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+    .ctrl-btn.active .sub { color: #fecdd3; }
 
-    /* Inputs */
-    .input-row { display: flex; gap: 8px; margin-top: 8px; }
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
     .text-box {
       flex: 1;
       background: rgba(0, 0, 0, 0.4);
       border: 1px solid var(--card-border);
-      color: #fff;
-      padding: 10px 12px;
       border-radius: 8px;
+      padding: 10px 12px;
+      color: #fff;
       font-family: var(--font);
       font-size: 13px;
       outline: none;
     }
-    .text-box:focus { border-color: var(--cyan); }
+    .text-box:focus { border-color: var(--cyan); box-shadow: 0 0 10px var(--cyan-glow); }
     .action-btn {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid var(--card-border);
-      color: #fff;
-      padding: 10px 16px;
+      background: rgba(0, 243, 255, 0.12);
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      color: var(--cyan);
       border-radius: 8px;
+      padding: 10px 14px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
@@ -197,57 +256,56 @@
     .action-btn:active { transform: scale(0.96); }
     .action-btn.danger {
       background: rgba(239, 68, 68, 0.15);
-      border-color: rgba(239, 68, 68, 0.4);
-      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #f87171;
     }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal {
+      background: #111422;
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 18px;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-title { font-size: 15px; font-weight: 800; color: #fff; display: flex; justify-content: space-between; }
+    .modal-desc { font-size: 12px; color: var(--text-dim); line-height: 1.4; }
 
     /* Toast */
     #toast {
       position: fixed;
-      bottom: 24px;
+      bottom: 20px;
       left: 50%;
       transform: translateX(-50%) translateY(80px);
-      background: #1e2238;
+      background: #0f172a;
       border: 1px solid var(--cyan);
-      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
       color: #fff;
-      padding: 10px 20px;
+      padding: 10px 18px;
       border-radius: 100px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
-      opacity: 0;
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5), 0 0 15px var(--cyan-glow);
       pointer-events: none;
-      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-      z-index: 1000;
+      transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 9999;
       white-space: nowrap;
     }
-    #toast.show {
-      transform: translateX(-50%) translateY(0);
-      opacity: 1;
-    }
-
-    /* PWA Install Banner */
-    #pwa-prompt {
-      display: none;
-      background: rgba(0, 243, 255, 0.1);
-      border: 1px solid var(--cyan);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 12px;
-      justify-content: space-between;
-      align-items: center;
-    }
-    #pwa-prompt span { font-size: 12px; font-weight: 600; color: #fff; }
-    #btn-install-pwa {
-      background: var(--cyan);
-      color: #07080f;
-      border: none;
-      padding: 6px 12px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 800;
-      cursor: pointer;
-    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
@@ -255,48 +313,65 @@
   <!-- Top Bar -->
   <header>
     <div class="brand">
-      <img src="/icon.svg" class="brand-logo" alt="Logo" />
+      <svg class="brand-logo" viewBox="0 0 40 40">
+        <defs>
+          <linearGradient id="logo-g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ff1a2d"/>
+            <stop offset="100%" stop-color="#00f3ff"/>
+          </linearGradient>
+        </defs>
+        <rect width="40" height="40" rx="9" fill="#0d101d"/>
+        <path d="M10 28 L10 12 L17 21 L23 12 L23 28" stroke="url(#logo-g)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="30" cy="20" r="3" fill="#00f3ff"/>
+      </svg>
       <div class="brand-title">MAB <span>STUDIO</span></div>
     </div>
-    <div class="status-pill">
-      <div class="status-dot"></div>
-      <span id="conn-status">LIVE SYNC</span>
+
+    <div class="header-actions">
+      <button type="button" class="room-pill" id="btn-room-pill" title="Click to change Room Code">
+        <span>Room:</span>
+        <strong id="label-room-code" style="color:var(--cyan);">mab-arena</strong>
+        <span>✏️</span>
+      </button>
+
+      <div class="status-pill" id="status-pill">
+        <div class="status-dot"></div>
+        <span id="conn-status">CLOUD SYNC</span>
+      </div>
+
+      <button type="button" class="btn-icon" id="btn-open-db" title="Cloud Database Settings">⚙️ DB</button>
     </div>
   </header>
 
-  <!-- PWA Install Prompt -->
-  <div id="pwa-prompt">
-    <span>📱 Install MAB Controller on Phone</span>
-    <button id="btn-install-pwa">Install</button>
-  </div>
-
-  <!-- OBS URL Quick Copy -->
+  <!-- Copy OBS URL Banner -->
   <div class="obs-banner" id="btn-copy-obs">
     <div class="obs-info">
-      <div class="obs-label">OBS Browser Source URL</div>
-      <div class="obs-value" id="obs-url-text">http://localhost:3000?clean=1</div>
+      <div class="obs-label">OBS Browser Source URL (Tap to Copy)</div>
+      <div class="obs-value" id="obs-url-text">Loading URL...</div>
     </div>
-    <button type="button" class="btn-copy">COPY</button>
+    <button type="button" class="btn-copy">📋 Copy</button>
   </div>
 
-  <!-- Card 1: Scene Switcher -->
+  <!-- Card 1: Broadcast Scenes -->
   <div class="card">
     <div class="card-title">Broadcast Scene Switcher</div>
+    <div class="grid-2" style="margin-bottom: 8px;">
+      <button class="ctrl-btn" data-type="scene" data-val="1">
+        <span>Scene 1</span>
+        <span class="sub">Starting Soon</span>
+      </button>
+      <button class="ctrl-btn" data-type="scene" data-val="2">
+        <span>Scene 2</span>
+        <span class="sub">BRB / Intermission</span>
+      </button>
+    </div>
     <div class="grid-2">
-      <button class="ctrl-btn" data-type="scene" data-val="hop">
-        <span>1 · Pulse Hop</span>
-        <span class="sub">3D Neon Tiles</span>
-      </button>
-      <button class="ctrl-btn" data-type="scene" data-val="sky">
-        <span>2 · Horizon</span>
-        <span class="sub">Cyber Cityline</span>
-      </button>
-      <button class="ctrl-btn" data-type="scene" data-val="desk">
-        <span>3 · Retro Desk</span>
-        <span class="sub">Lo-Fi Cassette</span>
+      <button class="ctrl-btn" data-type="scene" data-val="3">
+        <span>Scene 3</span>
+        <span class="sub">Stream Ending</span>
       </button>
       <button class="ctrl-btn active" data-type="scene" data-val="arena">
-        <span>4 · 3D Arena</span>
+        <span>Scene 4 (3D Arena)</span>
         <span class="sub">Live Viewer World</span>
       </button>
     </div>
@@ -380,37 +455,64 @@
     </div>
   </div>
 
+  <!-- Database / Supabase Settings Modal -->
+  <div class="modal-overlay" id="db-modal">
+    <div class="modal">
+      <div class="modal-title">
+        <span>Cloud Database Settings</span>
+        <button type="button" id="btn-close-db" style="background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer;">✕</button>
+      </div>
+      <div class="modal-desc">
+        Zero-config Realtime Cloud Sync is already active via high-speed WebSockets. If you also want to hook up your own <strong>Supabase</strong> project, enter your credentials below:
+      </div>
+      <div>
+        <label style="font-size:11px; color:var(--text-dim); display:block; margin-bottom:4px;">Supabase URL</label>
+        <input type="text" id="input-sb-url" class="text-box" style="width:100%;" placeholder="https://xyzcompany.supabase.co" />
+      </div>
+      <div>
+        <label style="font-size:11px; color:var(--text-dim); display:block; margin-bottom:4px;">Supabase Anon Key</label>
+        <input type="password" id="input-sb-key" class="text-box" style="width:100%;" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." />
+      </div>
+      <div style="display:flex; gap:8px; margin-top:6px;">
+        <button type="button" class="action-btn" id="btn-save-db" style="flex:1; background:var(--crimson); border-color:var(--crimson); color:#fff;">Save & Sync</button>
+        <button type="button" class="action-btn" id="btn-clear-db">Clear DB</button>
+      </div>
+      <div id="db-status-msg" style="font-size:11px; font-family:var(--mono); color:#10b981; text-align:center;"></div>
+    </div>
+  </div>
+
   <div id="toast">Copied to clipboard!</div>
 
   <script>
     (function () {
       'use strict';
 
-      // PWA Service Worker Registration
+      // Service Worker registration
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
       }
 
-      // PWA Install Prompt
-      let deferredPrompt = null;
-      const pwaPrompt = document.getElementById('pwa-prompt');
-      const btnInstallPwa = document.getElementById('btn-install-pwa');
+      // Room Management
+      const urlParams = new URLSearchParams(window.location.search);
+      let roomCode = urlParams.get('room') || localStorage.getItem('mab_room_code') || 'mab-arena';
+      roomCode = roomCode.toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'mab-arena';
+      localStorage.setItem('mab_room_code', roomCode);
 
-      window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        deferredPrompt = e;
-        if (pwaPrompt) pwaPrompt.style.display = 'flex';
+      const labelRoomCode = document.getElementById('label-room-code');
+      if (labelRoomCode) labelRoomCode.textContent = roomCode;
+
+      document.getElementById('btn-room-pill').addEventListener('click', () => {
+        const input = prompt('Enter your unique Stream Room Code (alphanumeric):', roomCode);
+        if (input) {
+          const clean = input.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+          if (clean && clean !== roomCode) {
+            localStorage.setItem('mab_room_code', clean);
+            const newUrl = new URL(window.location.href);
+            newUrl.searchParams.set('room', clean);
+            window.location.href = newUrl.toString();
+          }
+        }
       });
-
-      if (btnInstallPwa) {
-        btnInstallPwa.addEventListener('click', async () => {
-          if (!deferredPrompt) return;
-          deferredPrompt.prompt();
-          const { outcome } = await deferredPrompt.userChoice;
-          if (outcome === 'accepted') pwaPrompt.style.display = 'none';
-          deferredPrompt = null;
-        });
-      }
 
       // Live State
       const state = {
@@ -437,7 +539,7 @@
       // OBS URL Builder
       function getObsUrl() {
         const origin = window.location.origin;
-        return `${origin}/?clean=1`;
+        return `${origin}/?room=${encodeURIComponent(roomCode)}&clean=1`;
       }
 
       const obsUrlText = document.getElementById('obs-url-text');
@@ -457,48 +559,143 @@
           });
       });
 
-      // BroadcastChannel for instant same-browser sync
-      const channel = new BroadcastChannel('mab_studio_sync');
-      channel.onmessage = (event) => {
-        if (event.data && event.data.type === 'state_update') {
+      // Local BroadcastChannel for same-device tabs
+      const localChannel = new BroadcastChannel('mab_studio_sync_' + roomCode);
+      localChannel.onmessage = (event) => {
+        if (event.data?.type === 'state_update') {
           syncUIFromState(event.data.state);
-        } else if (event.data && event.data.type === 'arena_count') {
+        } else if (event.data?.type === 'arena_count') {
           document.getElementById('arena-count').textContent = `👥 ${event.data.count} Viewers`;
         }
       };
 
-      // Server-Sent Events (SSE) for Network Sync (Phone to PC)
-      let sse = null;
-      function connectSSE() {
-        sse = new EventSource('/api/events');
-        sse.onmessage = (e) => {
-          try {
-            const data = JSON.parse(e.data);
-            syncUIFromState(data);
-            document.getElementById('conn-status').textContent = 'LIVE SYNC';
-          } catch (err) {}
-        };
-        sse.onerror = () => {
-          document.getElementById('conn-status').textContent = 'RECONNECTING';
-        };
-      }
-      connectSSE();
+      // ---------- Realtime Cloud Sync via Secure WebSocket MQTT Broker ----------
+      const BROKERS = [
+        'wss://broker.emqx.io:8084/mqtt',
+        'wss://broker.hivemq.com:8884/mqtt'
+      ];
+      let brokerIdx = 0;
+      let mqttClient = null;
 
-      // Send State Update to Server & OBS
+      const TOPIC_CONTROL = `mab/studio/${roomCode}/control`;
+      const TOPIC_TELEMETRY = `mab/studio/${roomCode}/telemetry`;
+
+      function updateStatus(text, isLive) {
+        const statusEl = document.getElementById('conn-status');
+        const pillEl = document.getElementById('status-pill');
+        if (statusEl) statusEl.textContent = text;
+        if (pillEl) {
+          pillEl.classList.toggle('connecting', !isLive);
+        }
+      }
+
+      function initMqtt() {
+        if (typeof mqtt === 'undefined') {
+          console.warn('MQTT SDK loading...');
+          setTimeout(initMqtt, 500);
+          return;
+        }
+
+        const brokerUrl = BROKERS[brokerIdx];
+        const clientId = 'remote_' + roomCode + '_' + Math.random().toString(16).slice(2, 8);
+
+        try {
+          mqttClient = mqtt.connect(brokerUrl, {
+            clientId,
+            clean: true,
+            connectTimeout: 4000,
+            reconnectPeriod: 3000
+          });
+
+          mqttClient.on('connect', () => {
+            updateStatus('CLOUD SYNC', true);
+            mqttClient.subscribe(TOPIC_TELEMETRY, { qos: 0 });
+            // Publish initial state retain so OBS picks it up
+            mqttClient.publish(TOPIC_CONTROL, JSON.stringify(state), { retain: true, qos: 1 });
+          });
+
+          mqttClient.on('message', (topic, message) => {
+            try {
+              const data = JSON.parse(message.toString());
+              if (topic === TOPIC_TELEMETRY) {
+                if (data.count !== undefined) {
+                  document.getElementById('arena-count').textContent = `👥 ${data.count} Viewers`;
+                }
+              }
+            } catch (e) {}
+          });
+
+          mqttClient.on('offline', () => {
+            updateStatus('RECONNECTING', false);
+          });
+
+          mqttClient.on('error', () => {
+            // Failover to secondary broker
+            brokerIdx = (brokerIdx + 1) % BROKERS.length;
+          });
+        } catch (err) {
+          console.error('MQTT Init error:', err);
+        }
+      }
+      initMqtt();
+
+      // ---------- Supabase Realtime DB Integration (Optional) ----------
+      let supabaseClient = null;
+      let supabaseChannel = null;
+
+      function initSupabase() {
+        const sbUrl = localStorage.getItem('mab_sb_url');
+        const sbKey = localStorage.getItem('mab_sb_key');
+
+        if (sbUrl && sbKey && typeof supabase !== 'undefined' && supabase.createClient) {
+          try {
+            supabaseClient = supabase.createClient(sbUrl, sbKey);
+            supabaseChannel = supabaseClient.channel('mab_studio_' + roomCode);
+            supabaseChannel.on('broadcast', { event: 'telemetry' }, ({ payload }) => {
+              if (payload?.count !== undefined) {
+                document.getElementById('arena-count').textContent = `👥 ${payload.count} Viewers`;
+              }
+            }).subscribe((status) => {
+              if (status === 'SUBSCRIBED') {
+                updateStatus('SUPABASE SYNC', true);
+              }
+            });
+          } catch (e) {
+            console.error('Supabase init error:', e);
+          }
+        }
+      }
+      initSupabase();
+
+      // Broadcast State Update across All Transports
       async function broadcastState(updates) {
         Object.assign(state, updates);
         syncUIFromState(state);
 
-        // Local Channel
-        channel.postMessage({ type: 'state_update', state });
+        // 1. Same-device local BroadcastChannel
+        localChannel.postMessage({ type: 'state_update', state });
 
-        // HTTP API to Server
+        // 2. High-speed WebSocket Cloud MQTT Broker (Retained state)
+        if (mqttClient && mqttClient.connected) {
+          mqttClient.publish(TOPIC_CONTROL, JSON.stringify(state), { retain: true, qos: 1 });
+        }
+
+        // 3. Supabase Realtime broadcast (if configured)
+        if (supabaseChannel) {
+          supabaseChannel.send({
+            type: 'broadcast',
+            event: 'control',
+            payload: state
+          });
+        }
+
+        // 4. Vercel Serverless / Node Server API POST
         try {
-          await fetch('/api/state', {
+          fetch('/api/state', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(state)
-          });
+          }).catch(() => {});
         } catch (e) {}
       }
 
@@ -527,7 +724,7 @@
         }
       }
 
-      // Bind Button Clicks
+      // Button Handlers
       document.querySelectorAll('.ctrl-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const type = btn.dataset.type;
@@ -558,7 +755,7 @@
 
       document.getElementById('btn-clear-arena').addEventListener('click', () => {
         broadcastState({ clearArena: Date.now() });
-        channel.postMessage({ type: 'clear_arena' });
+        localChannel.postMessage({ type: 'clear_arena' });
         showToast('3D Arena cleared (0 viewers)');
       });
 
@@ -571,6 +768,48 @@
       document.getElementById('btn-zoom-reset').addEventListener('click', () => {
         broadcastState({ zoomReset: 1.0 });
         showToast('Camera reset to 100%');
+      });
+
+      // Supabase Modal Handlers
+      const dbModal = document.getElementById('db-modal');
+      const btnOpenDb = document.getElementById('btn-open-db');
+      const btnCloseDb = document.getElementById('btn-close-db');
+      const inputSbUrl = document.getElementById('input-sb-url');
+      const inputSbKey = document.getElementById('input-sb-key');
+      const btnSaveDb = document.getElementById('btn-save-db');
+      const btnClearDb = document.getElementById('btn-clear-db');
+      const dbStatusMsg = document.getElementById('db-status-msg');
+
+      btnOpenDb.addEventListener('click', () => {
+        inputSbUrl.value = localStorage.getItem('mab_sb_url') || '';
+        inputSbKey.value = localStorage.getItem('mab_sb_key') || '';
+        dbStatusMsg.textContent = localStorage.getItem('mab_sb_url') ? 'Supabase is configured!' : 'Using Default Cloud Sync (MQTT)';
+        dbModal.style.display = 'flex';
+      });
+
+      btnCloseDb.addEventListener('click', () => { dbModal.style.display = 'none'; });
+
+      btnSaveDb.addEventListener('click', () => {
+        const u = inputSbUrl.value.trim();
+        const k = inputSbKey.value.trim();
+        if (u && k) {
+          localStorage.setItem('mab_sb_url', u);
+          localStorage.setItem('mab_sb_key', k);
+          dbStatusMsg.textContent = 'Saved! Connecting Supabase...';
+          initSupabase();
+          setTimeout(() => { dbModal.style.display = 'none'; showToast('Supabase connected!'); }, 1000);
+        } else {
+          alert('Please enter both Supabase URL and Anon Key');
+        }
+      });
+
+      btnClearDb.addEventListener('click', () => {
+        localStorage.removeItem('mab_sb_url');
+        localStorage.removeItem('mab_sb_key');
+        supabaseClient = null;
+        supabaseChannel = null;
+        dbStatusMsg.textContent = 'Cleared. Using Cloud WebSocket Sync';
+        showToast('Reset to Default Cloud Sync');
       });
 
     })();

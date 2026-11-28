@@ -7,6 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <!-- Real-time Cloud Sync Client Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.3.5/dist/mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --crimson: #e51d24;
@@ -2500,7 +2503,12 @@
         }
 
         // ---------- Real-time Remote Controller Synchronization ----------
-        const syncChannel = new BroadcastChannel('mab_studio_sync');
+        const urlParams = new URLSearchParams(window.location.search);
+        let roomCode = urlParams.get('room') || localStorage.getItem('mab_room_code') || 'mab-arena';
+        roomCode = roomCode.toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'mab-arena';
+
+        // 1. Same-device local BroadcastChannel
+        const syncChannel = new BroadcastChannel('mab_studio_sync_' + roomCode);
         syncChannel.onmessage = (event) => {
           if (event.data?.type === 'state_update') {
             handleRemoteState(event.data.state);
@@ -2509,7 +2517,84 @@
           }
         };
 
-        // Server-Sent Events (SSE) for Mobile/Tablet Network Remote Sync
+        // 2. High-speed WebSocket Cloud MQTT Broker Sync (cross-network, works on Vercel)
+        const BROKERS = [
+          'wss://broker.emqx.io:8084/mqtt',
+          'wss://broker.hivemq.com:8884/mqtt'
+        ];
+        let brokerIdx = 0;
+        let mqttClient = null;
+        const TOPIC_CONTROL = `mab/studio/${roomCode}/control`;
+        const TOPIC_TELEMETRY = `mab/studio/${roomCode}/telemetry`;
+
+        function initMqtt() {
+          if (typeof mqtt === 'undefined') {
+            setTimeout(initMqtt, 400);
+            return;
+          }
+          const brokerUrl = BROKERS[brokerIdx];
+          const clientId = 'obs_' + roomCode + '_' + Math.random().toString(16).slice(2, 8);
+
+          try {
+            mqttClient = mqtt.connect(brokerUrl, {
+              clientId,
+              clean: true,
+              connectTimeout: 4000,
+              reconnectPeriod: 3000
+            });
+
+            mqttClient.on('connect', () => {
+              console.log('OBS connected to Cloud Sync Broker:', brokerUrl);
+              mqttClient.subscribe(TOPIC_CONTROL, { qos: 1 });
+            });
+
+            mqttClient.on('message', (topic, message) => {
+              try {
+                const data = JSON.parse(message.toString());
+                if (topic === TOPIC_CONTROL) {
+                  handleRemoteState(data);
+                }
+              } catch (err) {}
+            });
+
+            mqttClient.on('error', () => {
+              brokerIdx = (brokerIdx + 1) % BROKERS.length;
+            });
+          } catch (err) {}
+        }
+        initMqtt();
+
+        // Broadcast telemetry (viewer count) to mobile remote every 3 seconds
+        setInterval(() => {
+          if (mqttClient && mqttClient.connected) {
+            mqttClient.publish(TOPIC_TELEMETRY, JSON.stringify({
+              count: arena.viewers.length
+            }), { qos: 0 });
+          }
+        }, 3000);
+
+        // 3. Supabase Realtime DB Channel (Optional)
+        const sbUrl = urlParams.get('supabase_url') || localStorage.getItem('mab_sb_url');
+        const sbKey = urlParams.get('supabase_key') || localStorage.getItem('mab_sb_key');
+        if (sbUrl && sbKey && typeof supabase !== 'undefined' && supabase.createClient) {
+          try {
+            const sb = supabase.createClient(sbUrl, sbKey);
+            const sbChan = sb.channel('mab_studio_' + roomCode);
+            sbChan.on('broadcast', { event: 'control' }, ({ payload }) => {
+              handleRemoteState(payload);
+            }).subscribe();
+
+            setInterval(() => {
+              sbChan.send({
+                type: 'broadcast',
+                event: 'telemetry',
+                payload: { count: arena.viewers.length }
+              });
+            }, 4000);
+          } catch (e) {}
+        }
+
+        // 4. Server-Sent Events (SSE) fallback for Local Node Server
         try {
           const sse = new EventSource('/api/events');
           sse.onmessage = (e) => {
@@ -2566,6 +2651,10 @@
           arena.particles = [];
           updateArenaCounterUI();
           showToast('Arena cleared (0 in Arena)');
+          if (mqttClient && mqttClient.connected) {
+            mqttClient.publish(TOPIC_TELEMETRY, JSON.stringify({ count: 0 }), { qos: 0 });
+          }
+          syncChannel.postMessage({ type: 'arena_count', count: 0 });
         }
 
         const btnClearArena = document.getElementById('btn-clear-arena');
