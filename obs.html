@@ -2641,7 +2641,18 @@
         function handleRemoteState(data) {
           if (!data) return;
           let changed = false;
-          if (data.scene && data.scene !== state.scene) { state.scene = data.scene; changed = true; }
+          if (data.scene) {
+            let sc = data.scene;
+            if (sc === '1' || sc === 'hop') sc = 'hop';
+            else if (sc === '2' || sc === 'sky') sc = 'sky';
+            else if (sc === '3' || sc === 'desk') sc = 'desk';
+            else if (sc === '4' || sc === 'arena') sc = 'arena';
+            if (sc !== state.scene) {
+              state.scene = sc;
+              if (sc === 'hop' && (!hop.tiles || hop.tiles.length === 0)) initHop();
+              changed = true;
+            }
+          }
           if (data.mode && data.mode !== state.mode) { state.mode = data.mode; changed = true; }
           if (data.palette && data.palette !== state.palette) { state.palette = data.palette; changed = true; }
           if (data.customMsg !== undefined && data.customMsg !== state.customMsg) { state.customMsg = data.customMsg; changed = true; }

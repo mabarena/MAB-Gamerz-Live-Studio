@@ -318,23 +318,23 @@
   <div class="card">
     <div class="card-title">Broadcast Scene Switcher</div>
     <div class="grid-2" style="margin-bottom: 8px;">
-      <button class="ctrl-btn" data-type="scene" data-val="1">
+      <button class="ctrl-btn" data-type="scene" data-val="hop">
         <span>Scene 1</span>
-        <span class="sub">Starting Soon</span>
+        <span class="sub">Pulse Hop 3D</span>
       </button>
-      <button class="ctrl-btn" data-type="scene" data-val="2">
+      <button class="ctrl-btn" data-type="scene" data-val="sky">
         <span>Scene 2</span>
-        <span class="sub">BRB / Intermission</span>
+        <span class="sub">Pixel Sky</span>
       </button>
     </div>
     <div class="grid-2">
-      <button class="ctrl-btn" data-type="scene" data-val="3">
+      <button class="ctrl-btn" data-type="scene" data-val="desk">
         <span>Scene 3</span>
-        <span class="sub">Stream Ending</span>
+        <span class="sub">Gamer Desk</span>
       </button>
       <button class="ctrl-btn active" data-type="scene" data-val="arena">
-        <span>Scene 4 (3D Arena)</span>
-        <span class="sub">Live Viewer World</span>
+        <span>Scene 4</span>
+        <span class="sub">3D Viewer Arena</span>
       </button>
     </div>
   </div>
@@ -639,8 +639,14 @@
         if (!s) return;
         Object.assign(state, s);
 
+        let sc = state.scene;
+        if (sc === '1') sc = 'hop';
+        else if (sc === '2') sc = 'sky';
+        else if (sc === '3') sc = 'desk';
+        else if (sc === '4') sc = 'arena';
+
         document.querySelectorAll('[data-type="scene"]').forEach(b => {
-          b.classList.toggle('active', b.dataset.val === state.scene);
+          b.classList.toggle('active', b.dataset.val === sc || b.dataset.val === state.scene);
         });
         document.querySelectorAll('[data-type="mode"]').forEach(b => {
           b.classList.toggle('active', b.dataset.val === state.mode);
