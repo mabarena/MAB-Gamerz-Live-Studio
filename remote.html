@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MAB Studio Remote</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#ff1a2d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #07080f;
+      --card-bg: rgba(18, 21, 35, 0.82);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --crimson: #ff1a2d;
+      --crimson-glow: rgba(255, 26, 45, 0.45);
+      --cyan: #00f3ff;
+      --cyan-glow: rgba(0, 243, 255, 0.35);
+      --text: #ffffff;
+      --text-dim: #94a3b8;
+      --text-muted: #64748b;
+      --font: 'Inter', -apple-system, sans-serif;
+      --mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 14px 14px 40px;
+      user-select: none;
+    }
+
+    /* Top Bar */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+    }
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+    .brand-title span { color: var(--crimson); }
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      background: rgba(0, 243, 255, 0.1);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 243, 255, 0.25);
+      border-radius: 100px;
+      padding: 4px 10px;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* Copy OBS URL Banner */
+    .obs-banner {
+      background: linear-gradient(135deg, rgba(255, 26, 45, 0.16), rgba(0, 243, 255, 0.12));
+      border: 1px solid rgba(255, 26, 45, 0.35);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .obs-banner:active { transform: scale(0.98); }
+    .obs-info { display: flex; flex-direction: column; gap: 2px; }
+    .obs-label { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+    .obs-value { font-family: var(--mono); font-size: 12px; color: #fff; font-weight: 600; }
+    .btn-copy {
+      background: var(--crimson);
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 0 12px var(--crimson-glow);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Grids & Buttons */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+    .ctrl-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 14px 10px;
+      border-radius: 10px;
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+      touch-action: manipulation;
+    }
+    .ctrl-btn .sub { font-size: 10px; font-weight: 500; color: var(--text-muted); }
+    .ctrl-btn:active { transform: scale(0.96); }
+    .ctrl-btn.active {
+      background: rgba(255, 26, 45, 0.2);
+      border-color: var(--crimson);
+      color: #fff;
+      box-shadow: 0 0 16px var(--crimson-glow);
+    }
+    .ctrl-btn.active .sub { color: rgba(255, 255, 255, 0.8); }
+
+    /* Inputs */
+    .input-row { display: flex; gap: 8px; margin-top: 8px; }
+    .text-box {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--card-border);
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-family: var(--font);
+      font-size: 13px;
+      outline: none;
+    }
+    .text-box:focus { border-color: var(--cyan); }
+    .action-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--card-border);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .action-btn:active { transform: scale(0.96); }
+    .action-btn.danger {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1e2238;
+      border: 1px solid var(--cyan);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 100px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 1000;
+      white-space: nowrap;
+    }
+    #toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    /* PWA Install Banner */
+    #pwa-prompt {
+      display: none;
+      background: rgba(0, 243, 255, 0.1);
+      border: 1px solid var(--cyan);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    #pwa-prompt span { font-size: 12px; font-weight: 600; color: #fff; }
+    #btn-install-pwa {
+      background: var(--cyan);
+      color: #07080f;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <header>
+    <div class="brand">
+      <img src="/icon.svg" class="brand-logo" alt="Logo" />
+      <div class="brand-title">MAB <span>STUDIO</span></div>
+    </div>
+    <div class="status-pill">
+      <div class="status-dot"></div>
+      <span id="conn-status">LIVE SYNC</span>
+    </div>
+  </header>
+
+  <!-- PWA Install Prompt -->
+  <div id="pwa-prompt">
+    <span>📱 Install MAB Controller on Phone</span>
+    <button id="btn-install-pwa">Install</button>
+  </div>
+
+  <!-- OBS URL Quick Copy -->
+  <div class="obs-banner" id="btn-copy-obs">
+    <div class="obs-info">
+      <div class="obs-label">OBS Browser Source URL</div>
+      <div class="obs-value" id="obs-url-text">http://localhost:3000?clean=1</div>
+    </div>
+    <button type="button" class="btn-copy">COPY</button>
+  </div>
+
+  <!-- Card 1: Scene Switcher -->
+  <div class="card">
+    <div class="card-title">Broadcast Scene Switcher</div>
+    <div class="grid-2">
+      <button class="ctrl-btn" data-type="scene" data-val="hop">
+        <span>1 · Pulse Hop</span>
+        <span class="sub">3D Neon Tiles</span>
+      </button>
+      <button class="ctrl-btn" data-type="scene" data-val="sky">
+        <span>2 · Horizon</span>
+        <span class="sub">Cyber Cityline</span>
+      </button>
+      <button class="ctrl-btn" data-type="scene" data-val="desk">
+        <span>3 · Retro Desk</span>
+        <span class="sub">Lo-Fi Cassette</span>
+      </button>
+      <button class="ctrl-btn active" data-type="scene" data-val="arena">
+        <span>4 · 3D Arena</span>
+        <span class="sub">Live Viewer World</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Card 2: Stream Status Mode -->
+  <div class="card">
+    <div class="card-title">Stream Status Mode</div>
+    <div class="grid-3">
+      <button class="ctrl-btn active" data-type="mode" data-val="starting">
+        <span>Starting</span>
+        <span class="sub">Soon</span>
+      </button>
+      <button class="ctrl-btn" data-type="mode" data-val="brb">
+        <span>BRB</span>
+        <span class="sub">Interval</span>
+      </button>
+      <button class="ctrl-btn" data-type="mode" data-val="ending">
+        <span>Ending</span>
+        <span class="sub">Stream Over</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Card 3: Countdown Timer -->
+  <div class="card">
+    <div class="card-title">
+      <span>Countdown Timer</span>
+      <span id="timer-status" style="font-family:var(--mono); color:var(--cyan);">05:00</span>
+    </div>
+    <div class="grid-4">
+      <button class="ctrl-btn" data-type="timer" data-val="0">Off</button>
+      <button class="ctrl-btn" data-type="timer" data-val="3">3m</button>
+      <button class="ctrl-btn active" data-type="timer" data-val="5">5m</button>
+      <button class="ctrl-btn" data-type="timer" data-val="10">10m</button>
+    </div>
+    <div style="margin-top:8px;">
+      <button type="button" class="action-btn" id="btn-reset-timer" style="width:100%;">🔄 Reset Timer to Preset</button>
+    </div>
+  </div>
+
+  <!-- Card 4: Subtitle Note -->
+  <div class="card">
+    <div class="card-title">Interval Note / Subtitle</div>
+    <div class="input-row">
+      <input type="text" id="input-custom-msg" class="text-box" placeholder="e.g. Chai Break — 2 min mein wapas!" />
+      <button type="button" class="action-btn" id="btn-save-msg">Set</button>
+    </div>
+  </div>
+
+  <!-- Card 5: YouTube Live Chat Connect -->
+  <div class="card">
+    <div class="card-title">
+      <span>YouTube Live Chat</span>
+      <span id="yt-status" style="font-size:11px; color:var(--text-muted);">Not Connected</span>
+    </div>
+    <div class="input-row">
+      <input type="text" id="input-yt-live" class="text-box" placeholder="Video ID or Live Stream URL" />
+      <button type="button" class="action-btn" id="btn-connect-yt">Connect</button>
+    </div>
+  </div>
+
+  <!-- Card 6: 3D Viewer Arena Controls -->
+  <div class="card">
+    <div class="card-title">
+      <span>3D Arena Controls</span>
+      <span id="arena-count" style="font-family:var(--mono); color:#22d3ee;">👥 0 Viewers</span>
+    </div>
+    <div style="margin-bottom:8px;">
+      <button type="button" class="action-btn danger" id="btn-clear-arena" style="width:100%; padding:12px;">
+        🧹 Clear All Avatars (Reset to 0)
+      </button>
+    </div>
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-top:8px;">
+      <span style="font-size:12px; color:var(--text-dim);">Camera Zoom:</span>
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="action-btn" id="btn-zoom-out" style="padding:6px 12px;">−</button>
+        <button type="button" class="action-btn" id="btn-zoom-reset" style="padding:6px 12px;">100%</button>
+        <button type="button" class="action-btn" id="btn-zoom-in" style="padding:6px 12px;">+</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast">Copied to clipboard!</div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // PWA Service Worker Registration
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+
+      // PWA Install Prompt
+      let deferredPrompt = null;
+      const pwaPrompt = document.getElementById('pwa-prompt');
+      const btnInstallPwa = document.getElementById('btn-install-pwa');
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (pwaPrompt) pwaPrompt.style.display = 'flex';
+      });
+
+      if (btnInstallPwa) {
+        btnInstallPwa.addEventListener('click', async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          const { outcome } = await deferredPrompt.userChoice;
+          if (outcome === 'accepted') pwaPrompt.style.display = 'none';
+          deferredPrompt = null;
+        });
+      }
+
+      // Live State
+      const state = {
+        scene: 'arena',
+        palette: 'dynamic',
+        mode: 'starting',
+        timerMin: 5,
+        customMsg: '',
+        ytLive: '',
+        dummyViewers: false,
+        arenaZoom: 1.0
+      };
+
+      // Toast feedback
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      // OBS URL Builder
+      function getObsUrl() {
+        const origin = window.location.origin;
+        return `${origin}/?clean=1`;
+      }
+
+      const obsUrlText = document.getElementById('obs-url-text');
+      if (obsUrlText) obsUrlText.textContent = getObsUrl();
+
+      document.getElementById('btn-copy-obs').addEventListener('click', () => {
+        const url = getObsUrl();
+        navigator.clipboard.writeText(url).then(() => showToast('📋 OBS URL copied! Paste in OBS Browser Source.'))
+          .catch(() => {
+            const ta = document.createElement('textarea');
+            ta.value = url;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('📋 OBS URL copied!');
+          });
+      });
+
+      // BroadcastChannel for instant same-browser sync
+      const channel = new BroadcastChannel('mab_studio_sync');
+      channel.onmessage = (event) => {
+        if (event.data && event.data.type === 'state_update') {
+          syncUIFromState(event.data.state);
+        } else if (event.data && event.data.type === 'arena_count') {
+          document.getElementById('arena-count').textContent = `👥 ${event.data.count} Viewers`;
+        }
+      };
+
+      // Server-Sent Events (SSE) for Network Sync (Phone to PC)
+      let sse = null;
+      function connectSSE() {
+        sse = new EventSource('/api/events');
+        sse.onmessage = (e) => {
+          try {
+            const data = JSON.parse(e.data);
+            syncUIFromState(data);
+            document.getElementById('conn-status').textContent = 'LIVE SYNC';
+          } catch (err) {}
+        };
+        sse.onerror = () => {
+          document.getElementById('conn-status').textContent = 'RECONNECTING';
+        };
+      }
+      connectSSE();
+
+      // Send State Update to Server & OBS
+      async function broadcastState(updates) {
+        Object.assign(state, updates);
+        syncUIFromState(state);
+
+        // Local Channel
+        channel.postMessage({ type: 'state_update', state });
+
+        // HTTP API to Server
+        try {
+          await fetch('/api/state', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(state)
+          });
+        } catch (e) {}
+      }
+
+      function syncUIFromState(s) {
+        if (!s) return;
+        Object.assign(state, s);
+
+        document.querySelectorAll('[data-type="scene"]').forEach(b => {
+          b.classList.toggle('active', b.dataset.val === state.scene);
+        });
+        document.querySelectorAll('[data-type="mode"]').forEach(b => {
+          b.classList.toggle('active', b.dataset.val === state.mode);
+        });
+        document.querySelectorAll('[data-type="timer"]').forEach(b => {
+          b.classList.toggle('active', b.dataset.val === String(state.timerMin));
+        });
+
+        const msgInput = document.getElementById('input-custom-msg');
+        if (msgInput && document.activeElement !== msgInput) msgInput.value = state.customMsg || '';
+
+        const ytInput = document.getElementById('input-yt-live');
+        if (ytInput && document.activeElement !== ytInput && state.ytLive) {
+          ytInput.value = state.ytLive;
+          document.getElementById('yt-status').textContent = 'Connected: ' + state.ytLive.slice(0, 11);
+          document.getElementById('yt-status').style.color = '#22d3ee';
+        }
+      }
+
+      // Bind Button Clicks
+      document.querySelectorAll('.ctrl-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const type = btn.dataset.type;
+          const val = btn.dataset.val;
+          if (type === 'scene') broadcastState({ scene: val });
+          else if (type === 'mode') broadcastState({ mode: val });
+          else if (type === 'timer') broadcastState({ timerMin: parseInt(val, 10), timerReset: Date.now() });
+        });
+      });
+
+      document.getElementById('btn-reset-timer').addEventListener('click', () => {
+        broadcastState({ timerReset: Date.now() });
+        showToast('Timer Reset');
+      });
+
+      document.getElementById('btn-save-msg').addEventListener('click', () => {
+        const val = document.getElementById('input-custom-msg').value.trim();
+        broadcastState({ customMsg: val });
+        showToast('Subtitle updated on OBS screen');
+      });
+
+      document.getElementById('btn-connect-yt').addEventListener('click', () => {
+        const val = document.getElementById('input-yt-live').value.trim();
+        if (!val) { showToast('Please enter YouTube Video ID or URL'); return; }
+        broadcastState({ ytLive: val });
+        showToast('Connecting YouTube Live Chat...');
+      });
+
+      document.getElementById('btn-clear-arena').addEventListener('click', () => {
+        broadcastState({ clearArena: Date.now() });
+        channel.postMessage({ type: 'clear_arena' });
+        showToast('3D Arena cleared (0 viewers)');
+      });
+
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        broadcastState({ zoomDelta: -0.15 });
+      });
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        broadcastState({ zoomDelta: 0.15 });
+      });
+      document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+        broadcastState({ zoomReset: 1.0 });
+        showToast('Camera reset to 100%');
+      });
+
+    })();
+  </script>
+</body>
+</html>

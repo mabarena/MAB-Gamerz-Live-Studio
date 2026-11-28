@@ -1,0 +1,18 @@
+{
+  "name": "MAB Studio Remote",
+  "short_name": "MAB Remote",
+  "description": "Production-grade Stream Controller for MAB Gamerz Live Studio",
+  "start_url": "/remote.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#06070c",
+  "theme_color": "#ff1a2d",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

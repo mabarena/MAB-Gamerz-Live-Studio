@@ -1,0 +1,12 @@
+{
+  "name": "mab-gamerz-live-studio",
+  "version": "1.0.0",
+  "description": "MAB Gamerz Live Studio - Production-Grade 3D Stream Overlay & PWA Remote Controller for OBS",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["obs", "stream-overlay", "youtube-live", "3d-arena", "pwa", "remote-controller"],
+  "author": "MAB Gamerz",
+  "license": "MIT"
+}
