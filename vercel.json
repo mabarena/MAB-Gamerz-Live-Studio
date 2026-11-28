@@ -2,8 +2,6 @@
   "cleanUrls": true,
   "rewrites": [
     { "source": "/obs", "destination": "/obs.html" },
-    { "source": "/remote", "destination": "/index.html" },
-    { "source": "/api/state", "destination": "/api/state.js" },
-    { "source": "/api/live-chat", "destination": "/api/live-chat.js" }
+    { "source": "/remote", "destination": "/index.html" }
   ]
 }

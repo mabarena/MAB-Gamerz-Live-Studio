@@ -394,6 +394,17 @@
       <input type="text" id="input-yt-live" class="text-box" placeholder="Video ID or Live Stream URL" />
       <button type="button" class="action-btn" id="btn-connect-yt">Connect</button>
     </div>
+    <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--card-border);">
+      <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 6px; font-weight: 600;">
+        💬 Send 3D Chat / Test Comment (Instant):
+      </div>
+      <div class="input-row">
+        <input type="text" id="input-chat-msg" class="text-box" placeholder="Name: Message (e.g. Gamer: OP Bhai!)" />
+        <button type="button" class="action-btn" id="btn-send-chat" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.4); color: #10b981;">
+          Send
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- Card 6: 3D Viewer Arena Controls -->
@@ -694,6 +705,29 @@
         broadcastState({ ytLive: val });
         showToast('Connecting YouTube Live Chat...');
       });
+
+      const btnSendChat = document.getElementById('btn-send-chat');
+      const inputChatMsg = document.getElementById('input-chat-msg');
+      if (btnSendChat && inputChatMsg) {
+        btnSendChat.addEventListener('click', () => {
+          const val = inputChatMsg.value.trim();
+          if (!val) { showToast('Type a message to send'); return; }
+          let author = 'MAB Gamer';
+          let text = val;
+          if (val.includes(':')) {
+            const parts = val.split(':');
+            author = parts[0].trim();
+            text = parts.slice(1).join(':').trim();
+          }
+          broadcastState({ chatMessage: { author, text } });
+          inputChatMsg.value = '';
+          showToast(`💬 Sent: ${author}: ${text.slice(0, 20)}`);
+        });
+
+        inputChatMsg.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') btnSendChat.click();
+        });
+      }
 
       document.getElementById('btn-clear-arena').addEventListener('click', () => {
         broadcastState({ clearArena: Date.now() });

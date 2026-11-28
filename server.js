@@ -42,8 +42,9 @@ function fetchYouTubeLiveChat(videoId, callback) {
     path: `/live_chat?v=${encodeURIComponent(videoId)}`,
     method: 'GET',
     headers: {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
       'Accept-Language': 'en-US,en;q=0.9',
+      'Cache-Control': 'no-cache'
     }
   };
 
@@ -52,17 +53,26 @@ function fetchYouTubeLiveChat(videoId, callback) {
     res.on('data', chunk => body += chunk);
     res.on('end', () => {
       try {
-        const match = body.match(/window\["ytInitialData"\]\s*=\s*({.+?});<\/script>/s) ||
-                      body.match(/var ytInitialData\s*=\s*({.+?});<\/script>/s);
-        if (!match) {
-          callback(null, []);
-          return;
-        }
-        const data = JSON.parse(match[1]);
-        const actions = data?.contents?.liveChatRenderer?.actions || [];
+        const key = 'ytInitialData';
+        const idx = body.indexOf(key);
+        if (idx === -1) return callback(null, []);
+
+        const scriptEnd = body.indexOf('</script>', idx);
+        if (scriptEnd === -1) return callback(null, []);
+
+        let str = body.slice(idx, scriptEnd).trim();
+        const eqIdx = str.indexOf('=');
+        str = str.slice(eqIdx + 1).trim();
+        if (str.endsWith(';')) str = str.slice(0, -1).trim();
+
+        const json = JSON.parse(str);
+        const actions = json?.contents?.liveChatRenderer?.actions ||
+                        json?.continuationContents?.liveChatContinuation?.actions ||
+                        [];
         const comments = [];
         for (const action of actions) {
-          const item = action?.addChatItemAction?.item?.liveChatTextMessageRenderer;
+          const item = action?.addChatItemAction?.item?.liveChatTextMessageRenderer ||
+                       action?.addChatItemAction?.item?.liveChatPaidMessageRenderer;
           if (item) {
             const author = item?.authorName?.simpleText || 'Viewer';
             const text = item?.message?.runs?.map(r => r.text).join('') || '';
@@ -72,12 +82,13 @@ function fetchYouTubeLiveChat(videoId, callback) {
         }
         callback(null, comments);
       } catch (err) {
-        callback(err, []);
+        callback(null, []);
       }
     });
   });
 
   req.on('error', (err) => callback(err, []));
+  req.setTimeout(6000, () => { req.destroy(); callback(new Error('Timeout'), []); });
   req.end();
 }
 

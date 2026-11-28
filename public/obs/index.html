@@ -2679,6 +2679,12 @@
             arenaCam.targetPanY = 0;
             syncZoomUI();
           }
+          if (data.chatMessage) {
+            const author = data.chatMessage.author || 'Viewer';
+            const text = data.chatMessage.text || '';
+            spawnOrUpdateViewer(author, text, false);
+            showToast(`💬 ${author}: ${text.slice(0, 32)}`);
+          }
           if (data.ytLive && data.ytLive !== state.ytLive) {
             state.ytLive = data.ytLive;
             startYtLivePolling(state.ytLive);
