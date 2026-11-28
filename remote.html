@@ -539,7 +539,7 @@
       // OBS URL Builder
       function getObsUrl() {
         const origin = window.location.origin;
-        return `${origin}/?room=${encodeURIComponent(roomCode)}&clean=1`;
+        return `${origin}/obs?room=${encodeURIComponent(roomCode)}&clean=1`;
       }
 
       const obsUrlText = document.getElementById('obs-url-text');

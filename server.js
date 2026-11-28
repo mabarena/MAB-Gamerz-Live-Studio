@@ -165,8 +165,8 @@ const server = http.createServer((req, res) => {
 
   // Routes
   let reqPath = parsed.pathname;
-  if (reqPath === '/' || reqPath === '/overlay') reqPath = '/index.html';
-  else if (reqPath === '/remote' || reqPath === '/control') reqPath = '/remote.html';
+  if (reqPath === '/' || reqPath === '/remote' || reqPath === '/control') reqPath = '/index.html';
+  else if (reqPath === '/obs' || reqPath === '/overlay') reqPath = '/obs.html';
 
   let filePath = path.join(__dirname, reqPath);
   fs.readFile(filePath, (err, data) => {
@@ -193,7 +193,7 @@ server.listen(port, () => {
   const localIp = getLocalIp();
   console.log(`===================================================`);
   console.log(`  MAB Gamerz Live Studio Server Running!`);
-  console.log(`  📺 OBS Browser Source URL: http://localhost:${port}/?clean=1`);
-  console.log(`  📱 Mobile Remote Controller: http://${localIp}:${port}/remote`);
+  console.log(`  📺 OBS Browser Source URL: http://localhost:${port}/obs?clean=1`);
+  console.log(`  📱 Mobile Remote Controller: http://${localIp}:${port}/`);
   console.log(`===================================================`);
 });

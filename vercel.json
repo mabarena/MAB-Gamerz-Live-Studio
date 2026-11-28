@@ -1,6 +1,12 @@
 {
   "cleanUrls": true,
   "rewrites": [
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/obs", "destination": "/obs.html" },
+    { "source": "/obs.html", "destination": "/obs.html" },
+    { "source": "/remote", "destination": "/index.html" },
+    { "source": "/remote.html", "destination": "/index.html" },
+    { "source": "/overlay", "destination": "/obs.html" },
     { "source": "/api/state", "destination": "/api/state.js" },
     { "source": "/api/live-chat", "destination": "/api/live-chat.js" }
   ]
