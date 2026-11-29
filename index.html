@@ -128,35 +128,56 @@
     }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 
-    /* Copy OBS URL Banner */
-    .obs-banner {
-      background: linear-gradient(135deg, rgba(255, 26, 45, 0.16), rgba(0, 243, 255, 0.12));
-      border: 1px solid rgba(255, 26, 45, 0.35);
-      border-radius: 12px;
-      padding: 12px;
-      display: flex;
+    /* Top Header Copy URL & PWA Install Pills */
+    .btn-copy-pill, .btn-install-pill {
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      margin-bottom: 12px;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .obs-banner:active { transform: scale(0.98); }
-    .obs-info { display: flex; flex-direction: column; gap: 2px; }
-    .obs-label { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
-    .obs-value { font-family: var(--mono); font-size: 11px; color: #fff; font-weight: 600; word-break: break-all; }
-    .btn-copy {
-      background: var(--crimson);
+      gap: 4px;
+      background: rgba(255, 26, 45, 0.18);
+      border: 1px solid rgba(255, 26, 45, 0.45);
       color: #fff;
-      border: none;
-      padding: 8px 12px;
-      border-radius: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-family: var(--mono);
       font-size: 11px;
       font-weight: 700;
       cursor: pointer;
-      box-shadow: 0 0 12px var(--crimson-glow);
       white-space: nowrap;
-      margin-left: 8px;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .btn-copy-pill:active, .btn-install-pill:active { transform: scale(0.95); }
+    .btn-install-pill {
+      background: rgba(0, 243, 255, 0.16);
+      border-color: rgba(0, 243, 255, 0.45);
+      color: var(--cyan);
+    }
+
+    /* Collapsible Remote Drawers */
+    details.details-card > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--text-dim);
+      user-select: none;
+    }
+    details.details-card > summary::-webkit-details-marker { display: none; }
+    details.details-card > summary .chev {
+      display: inline-block;
+      transition: transform 0.2s ease;
+      margin-right: 6px;
+      color: var(--cyan);
+    }
+    details.details-card[open] > summary .chev { transform: rotate(90deg); }
+    details.details-card .drawer-body {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--card-border);
     }
 
     /* Cards */
@@ -292,11 +313,14 @@
     </div>
 
     <div class="header-actions">
-      <button type="button" class="room-pill" id="btn-room-pill" title="Click to change Room Code">
-        <span>Room:</span>
+      <button type="button" class="room-pill" id="btn-room-pill" title="Change Room">
         <strong id="label-room-code" style="color:var(--cyan);">mab-arena</strong>
         <span>✏️</span>
       </button>
+
+      <button type="button" class="btn-copy-pill" id="btn-copy-obs" title="Copy OBS URL">📋 URL</button>
+
+      <button type="button" class="btn-install-pill" id="btn-install-pwa" style="display:none;" title="Install App">📲 App</button>
 
       <div class="status-pill waiting" id="status-pill">
         <div class="status-dot"></div>
@@ -305,63 +329,47 @@
     </div>
   </header>
 
-  <!-- Copy OBS URL Banner -->
-  <div class="obs-banner" id="btn-copy-obs">
-    <div class="obs-info">
-      <div class="obs-label">OBS Browser Source URL (Tap to Copy)</div>
-      <div class="obs-value" id="obs-url-text">Loading URL...</div>
-    </div>
-    <button type="button" class="btn-copy">📋 Copy</button>
-  </div>
-
-  <!-- Card 1: Broadcast Scenes -->
+  <!-- Card 1: Scenes -->
   <div class="card">
-    <div class="card-title">Broadcast Scene Switcher</div>
+    <div class="card-title">Scenes</div>
     <div class="grid-2" style="margin-bottom: 8px;">
       <button class="ctrl-btn" data-type="scene" data-val="hop">
-        <span>Scene 1</span>
-        <span class="sub">Pulse Hop 3D</span>
+        <span>Hop 3D</span>
       </button>
       <button class="ctrl-btn" data-type="scene" data-val="sky">
-        <span>Scene 2</span>
-        <span class="sub">Pixel Sky</span>
+        <span>Sky</span>
       </button>
     </div>
     <div class="grid-2">
       <button class="ctrl-btn" data-type="scene" data-val="desk">
-        <span>Scene 3</span>
-        <span class="sub">Gamer Desk</span>
+        <span>Desk</span>
       </button>
       <button class="ctrl-btn active" data-type="scene" data-val="arena">
-        <span>Scene 4</span>
-        <span class="sub">3D Viewer Arena</span>
+        <span>Arena</span>
       </button>
     </div>
   </div>
 
-  <!-- Card 2: Stream Status Mode -->
+  <!-- Card 2: Mode -->
   <div class="card">
-    <div class="card-title">Stream Status Mode</div>
+    <div class="card-title">Status</div>
     <div class="grid-3">
       <button class="ctrl-btn active" data-type="mode" data-val="starting">
         <span>Starting</span>
-        <span class="sub">Soon</span>
       </button>
       <button class="ctrl-btn" data-type="mode" data-val="brb">
         <span>BRB</span>
-        <span class="sub">Interval</span>
       </button>
       <button class="ctrl-btn" data-type="mode" data-val="ending">
         <span>Ending</span>
-        <span class="sub">Stream Over</span>
       </button>
     </div>
   </div>
 
-  <!-- Card 3: Countdown Timer -->
+  <!-- Card 3: Timer & Note -->
   <div class="card">
     <div class="card-title">
-      <span>Countdown Timer</span>
+      <span>Timer</span>
       <span id="timer-status" style="font-family:var(--mono); color:var(--cyan);">05:00</span>
     </div>
     <div class="grid-4">
@@ -370,63 +378,52 @@
       <button class="ctrl-btn active" data-type="timer" data-val="5">5m</button>
       <button class="ctrl-btn" data-type="timer" data-val="10">10m</button>
     </div>
-    <div style="margin-top:8px;">
-      <button type="button" class="action-btn" id="btn-reset-timer" style="width:100%;">🔄 Reset Timer to Preset</button>
-    </div>
-  </div>
-
-  <!-- Card 4: Subtitle Note -->
-  <div class="card">
-    <div class="card-title">Interval Note / Subtitle</div>
-    <div class="input-row">
-      <input type="text" id="input-custom-msg" class="text-box" placeholder="e.g. Chai Break — 2 min mein wapas!" />
+    <div style="margin-top:8px; display:flex; gap:8px;">
+      <button type="button" class="action-btn" id="btn-reset-timer" style="white-space:nowrap;">🔄 Reset</button>
+      <input type="text" id="input-custom-msg" class="text-box" placeholder="Subtitle note..." />
       <button type="button" class="action-btn" id="btn-save-msg">Set</button>
     </div>
   </div>
 
-  <!-- Card 5: YouTube Live Chat Connect -->
-  <div class="card">
-    <div class="card-title">
-      <span>YouTube Live Chat</span>
-      <span id="yt-status" style="font-size:11px; color:var(--text-muted);">Not Connected</span>
-    </div>
-    <div class="input-row">
-      <input type="text" id="input-yt-live" class="text-box" placeholder="@ChannelHandle (Auto-detects live) or Video URL" />
-      <button type="button" class="action-btn" id="btn-connect-yt">Save</button>
-    </div>
-    <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--card-border);">
-      <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 6px; font-weight: 600;">
-        💬 Send 3D Chat / Test Comment (Instant):
-      </div>
+  <!-- Collapsible: YouTube Live & Test -->
+  <details class="card details-card">
+    <summary>
+      <span><span class="chev">▶</span>YouTube Live</span>
+      <span id="yt-status" style="font-size:11px; color:var(--text-muted); text-transform:none; letter-spacing:0;">Not Connected</span>
+    </summary>
+    <div class="drawer-body">
       <div class="input-row">
-        <input type="text" id="input-chat-msg" class="text-box" placeholder="Name: Message (e.g. Gamer: OP Bhai!)" />
+        <input type="text" id="input-yt-live" class="text-box" placeholder="@ChannelHandle or Live URL" />
+        <button type="button" class="action-btn" id="btn-connect-yt">Save</button>
+      </div>
+      <div class="input-row" style="margin-top: 8px;">
+        <input type="text" id="input-chat-msg" class="text-box" placeholder="Name: Test comment" />
         <button type="button" class="action-btn" id="btn-send-chat" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.4); color: #10b981;">
-          Send
+          Test
         </button>
       </div>
     </div>
-  </div>
+  </details>
 
-  <!-- Card 6: 3D Viewer Arena Controls -->
-  <div class="card">
-    <div class="card-title">
-      <span>3D Arena Controls</span>
-      <span id="arena-count" style="font-family:var(--mono); color:#22d3ee;">👥 0 Viewers</span>
-    </div>
-    <div style="margin-bottom:8px;">
-      <button type="button" class="action-btn danger" id="btn-clear-arena" style="width:100%; padding:12px;">
-        🧹 Clear All Avatars (Reset to 0)
-      </button>
-    </div>
-    <div style="display:flex; align-items:center; justify-content:space-between; margin-top:8px;">
-      <span style="font-size:12px; color:var(--text-dim);">Camera Zoom:</span>
-      <div style="display:flex; gap:6px;">
-        <button type="button" class="action-btn" id="btn-zoom-out" style="padding:6px 12px;">−</button>
-        <button type="button" class="action-btn" id="btn-zoom-reset" style="padding:6px 12px;">100%</button>
-        <button type="button" class="action-btn" id="btn-zoom-in" style="padding:6px 12px;">+</button>
+  <!-- Collapsible: Arena Controls -->
+  <details class="card details-card">
+    <summary>
+      <span><span class="chev">▶</span>Arena</span>
+      <span id="arena-count" style="font-family:var(--mono); color:#22d3ee; text-transform:none; letter-spacing:0;">👥 0</span>
+    </summary>
+    <div class="drawer-body">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <button type="button" class="action-btn danger" id="btn-clear-arena" style="padding:8px 12px;">
+          🧹 Clear
+        </button>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="action-btn" id="btn-zoom-out" style="padding:6px 12px;">−</button>
+          <button type="button" class="action-btn" id="btn-zoom-reset" style="padding:6px 12px;">100%</button>
+          <button type="button" class="action-btn" id="btn-zoom-in" style="padding:6px 12px;">+</button>
+        </div>
       </div>
     </div>
-  </div>
+  </details>
 
   <div id="toast">Copied to clipboard!</div>
 
@@ -434,9 +431,26 @@
     (function () {
       'use strict';
 
-      // Service Worker registration
+      // Service Worker registration + PWA Install Prompt
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+
+      let deferredInstallPrompt = null;
+      const btnInstallPwa = document.getElementById('btn-install-pwa');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (btnInstallPwa) btnInstallPwa.style.display = 'inline-flex';
+      });
+      if (btnInstallPwa) {
+        btnInstallPwa.addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          btnInstallPwa.style.display = 'none';
+        });
       }
 
       // Room Management

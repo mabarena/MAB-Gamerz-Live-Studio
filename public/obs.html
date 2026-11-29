@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#06070c" />
+  <link rel="manifest" href="/obs-manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <title>MAB Gamerz — Full-Screen Live Overlay Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -35,6 +38,7 @@
     #viewport-shell {
       width: 100vw;
       height: 100vh;
+      height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -109,22 +113,35 @@
       padding-top: clamp(28px, 7.5vh, 78px);
     }
 
-    /* Whisper-Clean Top-Right Countdown (Optional) */
+    /* Whisper-Clean Top-Center Countdown (Optional) */
     .top-timer {
       position: absolute;
-      top: clamp(16px, 2.8vmin, 32px);
-      right: clamp(18px, 3.2vmin, 38px);
+      top: max(clamp(12px, 2.4vmin, 28px), env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
       z-index: 7;
       display: inline-flex;
       align-items: center;
       gap: 9px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(6, 7, 12, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(8px);
       font-family: var(--mono);
       font-size: clamp(13px, 1.7vmin, 19px);
       font-weight: 700;
       letter-spacing: 0.08em;
-      color: rgba(255, 255, 255, 0.9);
+      color: rgba(255, 255, 255, 0.92);
       text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
+      white-space: nowrap;
       pointer-events: none;
+    }
+
+    @media (max-width: 640px) {
+      #quick-switcher { bottom: max(10px, env(safe-area-inset-bottom)); left: 10px; gap: 3px; padding: 4px; }
+      .q-btn { font-size: 10px; padding: 5px 8px; }
+      #settings-fab { bottom: max(10px, env(safe-area-inset-bottom)); right: 10px; padding: 7px 10px; font-size: 10px; }
     }
 
     .top-timer.hidden { display: none; }
@@ -694,6 +711,7 @@
       <a href="/remote" target="_blank" class="primary-btn" style="display:block; text-align:center; text-decoration:none; margin-bottom:8px; background:linear-gradient(135deg, #00f3ff, #0088ff); color:#07080f; font-weight:800;">
         📱 Open Mobile Remote Controller
       </a>
+      <button type="button" class="primary-btn" id="btn-install-obs-pwa" style="display:none; margin-bottom:8px; background:linear-gradient(135deg, #10b981, #059669);">📲 Install Studio App</button>
       <button type="button" class="primary-btn" id="btn-copy-obs">📋 Copy OBS Browser Source URL</button>
     </div>
   </aside>
@@ -703,6 +721,27 @@
   <script>
     (function () {
       'use strict';
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+
+      let deferredObsInstall = null;
+      const btnInstallObs = document.getElementById('btn-install-obs-pwa');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredObsInstall = e;
+        if (btnInstallObs) btnInstallObs.style.display = 'block';
+      });
+      if (btnInstallObs) {
+        btnInstallObs.addEventListener('click', async () => {
+          if (!deferredObsInstall) return;
+          deferredObsInstall.prompt();
+          await deferredObsInstall.userChoice;
+          deferredObsInstall = null;
+          btnInstallObs.style.display = 'none';
+        });
+      }
 
       const state = {
         scene: 'hop',        // hop | sky | desk | arena
