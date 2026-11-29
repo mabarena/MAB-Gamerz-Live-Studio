@@ -46,14 +46,16 @@ function httpsRequest(url, { method = 'GET', headers = {}, body = null, redirect
 }
 
 /**
- * Resolve channel handle (@Channel) or YouTube URL to a canonical 11-char Video ID.
+ * Resolve channel handle (@Channel), channel URL, or video URL to a canonical 11-char Video ID.
+ * For channel handles/URLs, returns '' if the channel is not currently live.
  */
 async function resolveToVideoId(input) {
   if (!input) return '';
   input = input.trim();
 
+  const isChannelTarget = input.includes('@') || input.includes('/channel/');
   const idMatch = input.match(/(?:v=|\/live\/|\/watch\?v=|youtu\.be\/|^)([a-zA-Z0-9_-]{11})/);
-  if (idMatch && !input.includes('@') && !input.includes('/channel/')) {
+  if (idMatch && !isChannelTarget) {
     return idMatch[1];
   }
 
@@ -61,15 +63,22 @@ async function resolveToVideoId(input) {
   if (!targetUrl.startsWith('http')) {
     if (targetUrl.startsWith('@')) targetUrl = `https://www.youtube.com/${targetUrl}/live`;
     else targetUrl = `https://www.youtube.com/watch?v=${targetUrl}`;
+  } else if (isChannelTarget && !targetUrl.includes('/live') && !targetUrl.includes('watch?v=')) {
+    targetUrl = targetUrl.replace(/\/+$/, '') + '/live';
   }
 
   try {
     const res = await httpsRequest(targetUrl);
-    const m = res.body.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+    const body = res.body || '';
+    if (isChannelTarget) {
+      const isLiveNow = /"isLiveNow"\s*:\s*true/.test(body) || /"isLive"\s*:\s*true/.test(body);
+      if (!isLiveNow) return '';
+    }
+    const m = body.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
     if (m) return m[1];
   } catch (e) {}
 
-  return idMatch ? idMatch[1] : input;
+  return (!isChannelTarget && idMatch) ? idMatch[1] : '';
 }
 
 /**
@@ -257,25 +266,40 @@ async function fetchWithScraper({ videoId, continuation, innertubeKey }) {
  * Hybrid orchestrator: tries Official YouTube API when apiKey is supplied,
  * and transparently falls back to the unlimited Continuation Scraper on missing key, quota exhaustion, or error.
  */
-async function getHybridLiveChat({ input, apiKey = '', liveChatId = '', pageToken = '', continuation = '', innertubeKey = '' }) {
-  const videoId = await resolveToVideoId(input);
+async function getHybridLiveChat({ input, apiKey = '', liveChatId = '', pageToken = '', continuation = '', innertubeKey = '', cachedVideoId = '' }) {
+  const videoId = (cachedVideoId && /^[a-zA-Z0-9_-]{11}$/.test(cachedVideoId))
+    ? cachedVideoId
+    : await resolveToVideoId(input);
+
+  if (!videoId) {
+    return {
+      source: 'offline',
+      isLive: false,
+      videoId: '',
+      pollingIntervalMs: 15000,
+      comments: []
+    };
+  }
+
   const resolvedApiKey = (apiKey && apiKey.trim()) || (process.env.YOUTUBE_API_KEY || '').trim();
   let fallbackReason = '';
 
   if (resolvedApiKey) {
     try {
-      return await fetchWithOfficialApi({
+      const apiRes = await fetchWithOfficialApi({
         videoId,
         apiKey: resolvedApiKey,
         liveChatId,
         pageToken
       });
+      return { isLive: true, ...apiRes };
     } catch (err) {
       fallbackReason = err.message;
     }
   }
 
   const result = await fetchWithScraper({ videoId, continuation, innertubeKey });
+  result.isLive = true;
   if (fallbackReason) {
     result.fallbackReason = fallbackReason;
   }
@@ -306,7 +330,8 @@ const handler = async (req, res) => {
       liveChatId: q.liveChatId || '',
       pageToken: q.pageToken || '',
       continuation: q.continuation || '',
-      innertubeKey: q.innertubeKey || ''
+      innertubeKey: q.innertubeKey || '',
+      cachedVideoId: q.cachedVideoId || ''
     });
     res.status(200).json({
       success: true,

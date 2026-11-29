@@ -2745,13 +2745,15 @@
 
           const cleanId = extractYtVideoId(videoId);
           const session = {
+            videoId: '',
             liveChatId: '',
             pageToken: '',
             continuation: '',
             innertubeKey: '',
-            activeSource: ''
+            activeSource: '',
+            notifiedOffline: false
           };
-          showToast(`Connecting live chat for: ${cleanId}`);
+          showToast(`Watching live chat for: ${cleanId}`);
 
           async function poll() {
             if (currentRunId !== ytPollRunId) return;
@@ -2759,6 +2761,7 @@
             try {
               const params = new URLSearchParams({ v: cleanId });
               if (state.ytApiKey) params.set('apiKey', state.ytApiKey);
+              if (session.videoId) params.set('cachedVideoId', session.videoId);
               if (session.liveChatId) params.set('liveChatId', session.liveChatId);
               if (session.pageToken) params.set('pageToken', session.pageToken);
               if (session.continuation) params.set('continuation', session.continuation);
@@ -2767,24 +2770,45 @@
               const res = await fetch(`/api/live-chat?${params.toString()}`);
               if (res.ok) {
                 const data = await res.json();
-                if (data.liveChatId) session.liveChatId = data.liveChatId;
-                if (data.nextPageToken) session.pageToken = data.nextPageToken;
-                if (data.continuation) session.continuation = data.continuation;
-                if (data.innertubeKey) session.innertubeKey = data.innertubeKey;
                 if (data.pollingIntervalMs) nextDelayMs = Math.max(3000, Number(data.pollingIntervalMs));
 
-                if (data.source && data.source !== session.activeSource) {
-                  session.activeSource = data.source;
-                  state.ytChatSource = data.source;
-                  if (data.source === 'api') showToast('YouTube Live: Official API v3');
-                  else if (data.fallbackReason) showToast('API fallback: Free Continuation Scraper');
-                }
+                if (data.isLive === false) {
+                  session.videoId = '';
+                  session.liveChatId = '';
+                  session.pageToken = '';
+                  session.continuation = '';
+                  session.innertubeKey = '';
+                  session.activeSource = 'offline';
+                  if (!session.notifiedOffline) {
+                    session.notifiedOffline = true;
+                    showToast(`Waiting for ${cleanId} to go live...`);
+                  }
+                } else {
+                  if (data.videoId && data.videoId !== session.videoId) {
+                    session.videoId = data.videoId;
+                    if (session.notifiedOffline) {
+                      session.notifiedOffline = false;
+                      showToast(`Live detected! Connected: ${data.videoId}`);
+                    }
+                  }
+                  if (data.liveChatId) session.liveChatId = data.liveChatId;
+                  if (data.nextPageToken) session.pageToken = data.nextPageToken;
+                  if (data.continuation) session.continuation = data.continuation;
+                  if (data.innertubeKey) session.innertubeKey = data.innertubeKey;
 
-                if (data.success && Array.isArray(data.comments)) {
-                  for (const c of data.comments) {
-                    if (!seenCommentIds.has(c.id)) {
-                      seenCommentIds.add(c.id);
-                      spawnOrUpdateViewer(c.author, c.text, false);
+                  if (data.source && data.source !== session.activeSource) {
+                    session.activeSource = data.source;
+                    state.ytChatSource = data.source;
+                    if (data.source === 'api') showToast('YouTube Live: Official API v3');
+                    else if (data.fallbackReason) showToast('API fallback: Free Continuation Scraper');
+                  }
+
+                  if (data.success && Array.isArray(data.comments)) {
+                    for (const c of data.comments) {
+                      if (!seenCommentIds.has(c.id)) {
+                        seenCommentIds.add(c.id);
+                        spawnOrUpdateViewer(c.author, c.text, false);
+                      }
                     }
                   }
                 }

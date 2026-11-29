@@ -133,7 +133,8 @@ const server = http.createServer((req, res) => {
       liveChatId: q.liveChatId || '',
       pageToken: q.pageToken || '',
       continuation: q.continuation || '',
-      innertubeKey: q.innertubeKey || ''
+      innertubeKey: q.innertubeKey || '',
+      cachedVideoId: q.cachedVideoId || ''
     }).then((result) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: true, count: result.comments.length, ...result }));

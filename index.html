@@ -391,8 +391,8 @@
       <span id="yt-status" style="font-size:11px; color:var(--text-muted);">Not Connected</span>
     </div>
     <div class="input-row">
-      <input type="text" id="input-yt-live" class="text-box" placeholder="Video ID, Live URL or @Channel" />
-      <button type="button" class="action-btn" id="btn-connect-yt">Connect</button>
+      <input type="text" id="input-yt-live" class="text-box" placeholder="@ChannelHandle (Auto-detects live) or Video URL" />
+      <button type="button" class="action-btn" id="btn-connect-yt">Save</button>
     </div>
     <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--card-border);">
       <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 6px; font-weight: 600;">
@@ -701,11 +701,19 @@
         showToast('Subtitle updated on OBS screen');
       });
 
+      const savedYt = (() => { try { return localStorage.getItem('mab_remote_yt_live') || ''; } catch (e) { return ''; } })();
+      if (savedYt) {
+        state.ytLive = savedYt;
+        const ytEl = document.getElementById('input-yt-live');
+        if (ytEl) ytEl.value = savedYt;
+      }
+
       document.getElementById('btn-connect-yt').addEventListener('click', () => {
         const val = document.getElementById('input-yt-live').value.trim();
-        if (!val) { showToast('Please enter YouTube Video ID or URL'); return; }
+        if (!val) { showToast('Please enter @ChannelHandle, Video ID or URL'); return; }
+        try { localStorage.setItem('mab_remote_yt_live', val); } catch (e) {}
         broadcastState({ ytLive: val });
-        showToast('Connecting YouTube Live Chat...');
+        showToast(val.includes('@') ? `Auto-detecting live for ${val}...` : 'Connecting YouTube Live Chat...');
       });
 
       const btnSendChat = document.getElementById('btn-send-chat');
