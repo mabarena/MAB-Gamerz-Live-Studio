@@ -55,6 +55,7 @@
       height: 100%;
       overflow: hidden;
       background: #050507;
+      touch-action: none;
       transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1),
                   height 0.35s cubic-bezier(0.22, 1, 0.36, 1),
                   border-radius 0.35s ease;
@@ -2903,23 +2904,37 @@
           syncZoomUI();
         }, { passive: false });
 
-        // Arena Mouse Controls: Avatar Drag & Drop + Camera Pan + Zoom
+        // Arena Mouse & Touch Controls: Avatar Drag & Drop + Camera Pan + 2-Finger Pinch Zoom
+        const arenaPointers = new Map();
+        let lastPinchDist = null;
+
         stageEl.addEventListener('pointerdown', (e) => {
           if (state.scene !== 'arena') return;
           if (e.target.closest('#settings-drawer, #quick-switcher, #settings-fab, .arena-hint')) return;
 
+          arenaPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+          if (arenaPointers.size === 2) {
+            const pts = Array.from(arenaPointers.values());
+            lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            arena.draggedViewer = null;
+            arenaCam.isDragging = false;
+            return;
+          }
+
           const rect = stageEl.getBoundingClientRect();
           const mx = e.clientX - rect.left;
           const my = e.clientY - rect.top;
+          const touchPad = e.pointerType === 'touch' ? 14 : 0;
 
-          // Check if clicking directly on an avatar to drag them
+          // Check if clicking/tapping directly on an avatar to drag them
           let clickedViewer = null;
           let closestDist = Infinity;
           for (let i = arena.viewers.length - 1; i >= 0; i--) {
             const v = arena.viewers[i];
             if (v.screenX !== undefined && v.screenY !== undefined) {
               const d = Math.hypot(mx - v.screenX, my - v.screenY);
-              if (d <= v.screenR && d < closestDist) {
+              if (d <= (v.screenR + touchPad) && d < closestDist) {
                 closestDist = d;
                 clickedViewer = v;
               }
@@ -2941,6 +2956,23 @@
 
         window.addEventListener('pointermove', (e) => {
           if (state.scene !== 'arena') return;
+          if (arenaPointers.has(e.pointerId)) {
+            arenaPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          }
+
+          // Two-finger pinch zoom inside Arena playground (app itself stays unzoomed)
+          if (arenaPointers.size === 2) {
+            const pts = Array.from(arenaPointers.values());
+            const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            if (lastPinchDist && dist > 0) {
+              const factor = dist / lastPinchDist;
+              arenaCam.targetZoom = Math.max(0.4, Math.min(2.5, arenaCam.targetZoom * factor));
+              syncZoomUI();
+            }
+            lastPinchDist = dist;
+            return;
+          }
+
           const rect = stageEl.getBoundingClientRect();
           const mx = e.clientX - rect.left;
           const my = e.clientY - rect.top;
@@ -2980,14 +3012,20 @@
           }
         });
 
-        window.addEventListener('pointerup', () => {
+        function handleArenaPointerEnd(e) {
+          arenaPointers.delete(e.pointerId);
+          if (arenaPointers.size < 2) lastPinchDist = null;
           if (arena.draggedViewer) {
             showToast(`${arena.draggedViewer.name} moved!`);
             arena.draggedViewer = null;
           }
-          arenaCam.isDragging = false;
-          stageEl.style.cursor = 'default';
-        });
+          if (arenaPointers.size === 0) {
+            arenaCam.isDragging = false;
+            stageEl.style.cursor = 'default';
+          }
+        }
+        window.addEventListener('pointerup', handleArenaPointerEnd);
+        window.addEventListener('pointercancel', handleArenaPointerEnd);
 
         stageEl.addEventListener('dblclick', () => {
           if (state.scene !== 'arena') return;
