@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#06070c" />
   <link rel="manifest" href="/obs-manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
@@ -33,6 +33,9 @@
       font-family: var(--sans);
       -webkit-font-smoothing: antialiased;
       user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
     }
 
     #viewport-shell {
@@ -95,11 +98,12 @@
       padding: clamp(20px, 3.5vmin, 44px) clamp(20px, 4vmin, 52px);
     }
 
-    /* Scene-specific Hero Positioning */
-    /* Scene 1: Pulse Hop 3D -> Logo sits cleanly in upper sky above horizon */
-    #stage[data-scene="hop"] .overlay-layer {
+    /* Scene-specific Hero Positioning (leaves clean room for top-center timer!) */
+    /* Scene 1: Pulse Hop 3D -> Logo sits cleanly below top timer */
+    #stage[data-scene="hop"] .overlay-layer,
+    #stage[data-scene="arena"] .overlay-layer {
       justify-content: flex-start;
-      padding-top: clamp(16px, 3.4vh, 34px);
+      padding-top: max(clamp(62px, 10vh, 94px), calc(env(safe-area-inset-top) + 52px));
     }
 
     /* Scene 2: Pixel Sky -> Dead Center Zen */
@@ -110,7 +114,12 @@
     /* Scene 3: Gamer Desk -> Floating inside upper volumetric light beam */
     #stage[data-scene="desk"] .overlay-layer {
       justify-content: flex-start;
-      padding-top: clamp(28px, 7.5vh, 78px);
+      padding-top: max(clamp(68px, 11vh, 104px), calc(env(safe-area-inset-top) + 56px));
+    }
+
+    /* Mobile / Vertical Portrait: push logo slightly lower so it never hugs the top */
+    #stage.is-portrait:not([data-scene="sky"]) .overlay-layer {
+      padding-top: max(clamp(88px, 14vh, 136px), calc(env(safe-area-inset-top) + 72px));
     }
 
     /* Whisper-Clean Top-Center Countdown (Optional) */
@@ -721,6 +730,11 @@
   <script>
     (function () {
       'use strict';
+
+      // Disable right-click / long-press inspect menu & browser pinch-zoom for native app feel
+      document.addEventListener('contextmenu', (e) => e.preventDefault());
+      document.addEventListener('gesturestart', (e) => e.preventDefault());
+      document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js').catch(() => {});

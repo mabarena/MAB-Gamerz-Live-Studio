@@ -431,6 +431,13 @@
     (function () {
       'use strict';
 
+      // Disable inspect/context menu (allow inside text inputs) & browser zoom
+      document.addEventListener('contextmenu', (e) => {
+        if (!e.target.closest('input, textarea')) e.preventDefault();
+      });
+      document.addEventListener('gesturestart', (e) => e.preventDefault());
+      document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+
       // Service Worker registration + PWA Install Prompt
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
