@@ -1,9 +1,23 @@
 const http = require('http');
-const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
 const os = require('os');
+
+// Load local .env file if present (no external dependencies required)
+try {
+  const envPath = path.join(__dirname, '.env');
+  if (fs.existsSync(envPath)) {
+    for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (m && !process.env[m[1]]) {
+        process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+      }
+    }
+  }
+} catch (e) {}
+
+const { getHybridLiveChat } = require('./api/live-chat');
 
 const port = process.env.PORT || 3000;
 
@@ -16,6 +30,7 @@ let liveState = {
   timerMin: 5,
   customMsg: '',
   ytLive: '',
+  ytApiKey: '',
   clean: false,
   arenaZoom: 1.0,
   dummyViewers: false
@@ -34,62 +49,6 @@ function broadcastState(senderRes = null) {
       return false;
     }
   });
-}
-
-function fetchYouTubeLiveChat(videoId, callback) {
-  const options = {
-    hostname: 'www.youtube.com',
-    path: `/live_chat?v=${encodeURIComponent(videoId)}`,
-    method: 'GET',
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-      'Accept-Language': 'en-US,en;q=0.9',
-      'Cache-Control': 'no-cache'
-    }
-  };
-
-  const req = https.request(options, (res) => {
-    let body = '';
-    res.on('data', chunk => body += chunk);
-    res.on('end', () => {
-      try {
-        const key = 'ytInitialData';
-        const idx = body.indexOf(key);
-        if (idx === -1) return callback(null, []);
-
-        const scriptEnd = body.indexOf('</script>', idx);
-        if (scriptEnd === -1) return callback(null, []);
-
-        let str = body.slice(idx, scriptEnd).trim();
-        const eqIdx = str.indexOf('=');
-        str = str.slice(eqIdx + 1).trim();
-        if (str.endsWith(';')) str = str.slice(0, -1).trim();
-
-        const json = JSON.parse(str);
-        const actions = json?.contents?.liveChatRenderer?.actions ||
-                        json?.continuationContents?.liveChatContinuation?.actions ||
-                        [];
-        const comments = [];
-        for (const action of actions) {
-          const item = action?.addChatItemAction?.item?.liveChatTextMessageRenderer ||
-                       action?.addChatItemAction?.item?.liveChatPaidMessageRenderer;
-          if (item) {
-            const author = item?.authorName?.simpleText || 'Viewer';
-            const text = item?.message?.runs?.map(r => r.text).join('') || '';
-            const id = item?.id || (author + '_' + Date.now());
-            comments.push({ id, author, text });
-          }
-        }
-        callback(null, comments);
-      } catch (err) {
-        callback(null, []);
-      }
-    });
-  });
-
-  req.on('error', (err) => callback(err, []));
-  req.setTimeout(6000, () => { req.destroy(); callback(new Error('Timeout'), []); });
-  req.end();
 }
 
 function getLocalIp() {
@@ -159,17 +118,28 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // YouTube live chat endpoint
+  // YouTube live chat endpoint (Hybrid: Official API v3 + Continuation Scraper)
   if (parsed.pathname === '/api/live-chat') {
-    const videoId = parsed.query.v;
-    if (!videoId) {
+    const q = parsed.query || {};
+    const input = q.v || q.videoId || q.url;
+    if (!input) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Missing v parameter' }));
+      res.end(JSON.stringify({ error: 'Missing ?v= parameter' }));
       return;
     }
-    fetchYouTubeLiveChat(videoId, (err, comments) => {
+    getHybridLiveChat({
+      input,
+      apiKey: q.apiKey || '',
+      liveChatId: q.liveChatId || '',
+      pageToken: q.pageToken || '',
+      continuation: q.continuation || '',
+      innertubeKey: q.innertubeKey || ''
+    }).then((result) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: !err, comments: comments || [] }));
+      res.end(JSON.stringify({ success: true, count: result.comments.length, ...result }));
+    }).catch((err) => {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: err.message, comments: [] }));
     });
     return;
   }

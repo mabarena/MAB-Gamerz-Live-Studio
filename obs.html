@@ -714,6 +714,8 @@
         sfx: false,
         clean: false,
         ytLive: '',
+        ytApiKey: '',
+        ytChatSource: '',
         arenaAuto: false,
         dummyViewers: true
       };
@@ -749,6 +751,7 @@
             customMsg: state.customMsg,
             sfx: state.sfx,
             ytLive: state.ytLive,
+            ytApiKey: state.ytApiKey,
             arenaAuto: state.arenaAuto
           }));
         } catch (e) {}
@@ -2685,10 +2688,19 @@
             spawnOrUpdateViewer(author, text, false);
             showToast(`💬 ${author}: ${text.slice(0, 32)}`);
           }
+          let restartYtPoll = false;
+          if (data.ytApiKey !== undefined && data.ytApiKey !== state.ytApiKey) {
+            state.ytApiKey = data.ytApiKey || '';
+            restartYtPoll = true;
+            changed = true;
+          }
           if (data.ytLive && data.ytLive !== state.ytLive) {
             state.ytLive = data.ytLive;
-            startYtLivePolling(state.ytLive);
+            restartYtPoll = true;
             changed = true;
+          }
+          if (restartYtPoll && state.ytLive) {
+            startYtLivePolling(state.ytLive);
           }
           if (changed) {
             applyUI();
@@ -2712,43 +2724,78 @@
           btnClearArena.addEventListener('click', clearArenaViewers);
         }
 
-        // ---------- Free YouTube Live Chat Fetcher & Polling ----------
+        // ---------- Hybrid YouTube Live Chat Fetcher & Smart Polling ----------
         function extractYtVideoId(val) {
           if (!val) return '';
           val = val.trim();
+          if (val.includes('@') || val.includes('/channel/')) return val;
           const m = val.match(/(?:v=|\/live\/|\/watch\?v=|youtu\.be\/|^)([a-zA-Z0-9_-]{11})/);
           return m ? m[1] : val;
         }
 
         let ytPollTimer = null;
+        let ytPollRunId = 0;
         const seenCommentIds = new Set();
 
         function startYtLivePolling(videoId) {
-          if (ytPollTimer) clearInterval(ytPollTimer);
+          if (ytPollTimer) clearTimeout(ytPollTimer);
+          ytPollRunId += 1;
+          const currentRunId = ytPollRunId;
           if (!videoId) return;
 
           const cleanId = extractYtVideoId(videoId);
+          const session = {
+            liveChatId: '',
+            pageToken: '',
+            continuation: '',
+            innertubeKey: '',
+            activeSource: ''
+          };
           showToast(`Connecting live chat for: ${cleanId}`);
 
           async function poll() {
+            if (currentRunId !== ytPollRunId) return;
+            let nextDelayMs = 4000;
             try {
-              const res = await fetch(`/api/live-chat?v=${encodeURIComponent(cleanId)}`);
-              if (!res.ok) return;
-              const data = await res.json();
-              if (data.success && Array.isArray(data.comments)) {
-                for (const c of data.comments) {
-                  if (!seenCommentIds.has(c.id)) {
-                    seenCommentIds.add(c.id);
-                    // Spawn or update real viewer!
-                    spawnOrUpdateViewer(c.author, c.text, false);
+              const params = new URLSearchParams({ v: cleanId });
+              if (state.ytApiKey) params.set('apiKey', state.ytApiKey);
+              if (session.liveChatId) params.set('liveChatId', session.liveChatId);
+              if (session.pageToken) params.set('pageToken', session.pageToken);
+              if (session.continuation) params.set('continuation', session.continuation);
+              if (session.innertubeKey) params.set('innertubeKey', session.innertubeKey);
+
+              const res = await fetch(`/api/live-chat?${params.toString()}`);
+              if (res.ok) {
+                const data = await res.json();
+                if (data.liveChatId) session.liveChatId = data.liveChatId;
+                if (data.nextPageToken) session.pageToken = data.nextPageToken;
+                if (data.continuation) session.continuation = data.continuation;
+                if (data.innertubeKey) session.innertubeKey = data.innertubeKey;
+                if (data.pollingIntervalMs) nextDelayMs = Math.max(3000, Number(data.pollingIntervalMs));
+
+                if (data.source && data.source !== session.activeSource) {
+                  session.activeSource = data.source;
+                  state.ytChatSource = data.source;
+                  if (data.source === 'api') showToast('YouTube Live: Official API v3');
+                  else if (data.fallbackReason) showToast('API fallback: Free Continuation Scraper');
+                }
+
+                if (data.success && Array.isArray(data.comments)) {
+                  for (const c of data.comments) {
+                    if (!seenCommentIds.has(c.id)) {
+                      seenCommentIds.add(c.id);
+                      spawnOrUpdateViewer(c.author, c.text, false);
+                    }
                   }
                 }
               }
             } catch (e) {}
+            if (currentRunId === ytPollRunId) {
+              ytPollTimer = setTimeout(poll, nextDelayMs);
+            }
           }
 
           poll();
-          ytPollTimer = setInterval(poll, 4000);
         }
 
         const inputYtLive = document.getElementById('input-yt-live');
