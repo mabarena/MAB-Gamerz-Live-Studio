@@ -422,6 +422,14 @@
           <button type="button" class="action-btn" id="btn-zoom-in" style="padding:6px 12px;">+</button>
         </div>
       </div>
+      <div style="display:grid; grid-template-columns:repeat(3, 44px); gap:6px; justify-content:center; margin-top:10px;">
+        <div></div>
+        <button type="button" class="action-btn" id="btn-pan-up" style="padding:8px;" title="Move Forward / Up">⬆️</button>
+        <div></div>
+        <button type="button" class="action-btn" id="btn-pan-left" style="padding:8px;" title="Move Left">⬅️</button>
+        <button type="button" class="action-btn" id="btn-pan-down" style="padding:8px;" title="Move Back / Down">⬇️</button>
+        <button type="button" class="action-btn" id="btn-pan-right" style="padding:8px;" title="Move Right">➡️</button>
+      </div>
     </div>
   </details>
 
@@ -775,6 +783,11 @@
         broadcastState({ zoomReset: 1.0 });
         showToast('Camera reset to 100%');
       });
+
+      document.getElementById('btn-pan-up').addEventListener('click', () => broadcastState({ panDelta: { x: 0, y: 1.2 } }));
+      document.getElementById('btn-pan-down').addEventListener('click', () => broadcastState({ panDelta: { x: 0, y: -1.2 } }));
+      document.getElementById('btn-pan-left').addEventListener('click', () => broadcastState({ panDelta: { x: -1.2, y: 0 } }));
+      document.getElementById('btn-pan-right').addEventListener('click', () => broadcastState({ panDelta: { x: 1.2, y: 0 } }));
 
     })();
   </script>

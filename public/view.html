@@ -1590,7 +1590,7 @@
 
       function projectArena(wx, wy, wz, horizonY, fov) {
         const camDistance = 8.5;
-        const zEffective = (wz + camDistance) / Math.max(0.35, arenaCam.zoom);
+        const zEffective = (wz + camDistance) / Math.max(0.25, arenaCam.zoom);
         if (zEffective <= 0.35) return { sx: -9999, sy: -9999, scale: 0, normScale: 0, visible: false };
         const scale = fov / zEffective;
         const normScale = Math.max(0.4, Math.min(2.5, camDistance / zEffective));
@@ -1601,7 +1601,7 @@
 
       function unprojectArenaGround(sx, sy, horizonY, fov) {
         const camDistance = 8.5;
-        const zoom = Math.max(0.35, arenaCam.zoom);
+        const zoom = Math.max(0.25, arenaCam.zoom);
         const dy = sy - horizonY;
         if (dy <= 12) return null;
         const k = (1.25 - arenaCam.panY);
@@ -1621,7 +1621,7 @@
         let v = arena.viewers.find((u) => u.name.toLowerCase() === name.toLowerCase());
         if (!v) {
           const angle = Math.random() * Math.PI * 2;
-          const dist = 0.8 + Math.random() * 3.6;
+          const dist = 1.2 + Math.random() * 8.0;
           v = {
             id: 'v_' + Date.now() + '_' + Math.random(),
             name: name,
@@ -1794,7 +1794,7 @@
         bCtx.fillRect(0, horizonY, W, H - horizonY);
 
         // 3D Concentric Neon Rings (Open cyber floor, no enclosing fence)
-        const arenaRadius = 7.5;
+        const arenaRadius = 16.0;
         const ringRadii = [1.2, 2.4, 3.6, 4.8, 6.0, 7.2];
         for (const r of ringRadii) {
           bCtx.beginPath();
@@ -1918,9 +1918,9 @@
               const sepDx = v.x - other.x;
               const sepDz = v.z - other.z;
               const sepDist = Math.hypot(sepDx, sepDz);
-              const minComfortDist = 1.15; // 1.15m spacing prevents crowding
+              const minComfortDist = 1.55; // 1.55m spacing prevents crowding & splits crowds
               if (sepDist < minComfortDist && sepDist > 0.0001) {
-                const pushForce = ((minComfortDist - sepDist) / minComfortDist) * 1.4 * dt;
+                const pushForce = ((minComfortDist - sepDist) / minComfortDist) * 2.6 * dt;
                 v.x += (sepDx / sepDist) * pushForce;
                 v.z += (sepDz / sepDist) * pushForce;
               }
@@ -2331,26 +2331,29 @@
 
           bCtx.restore();
 
-          // USERNAME BADGE (Foreground Canvas)
-          fCtx.save();
-          fCtx.font = '700 ' + Math.max(10, Math.round(size * 0.32)) + 'px "JetBrains Mono", monospace';
-          fCtx.textAlign = 'center';
-          const nameMetrics = fCtx.measureText(v.name);
-          const badgeW = nameMetrics.width + 12;
-          const badgeH = Math.max(14, size * 0.38);
-          const badgeY = p.sy + size * 0.52;
+          // USERNAME BADGE (Highlight only when commenting or being dragged)
+          if (v.speechTimer > 0 || v.speechScale > 0.05 || arena.draggedViewer === v) {
+            fCtx.save();
+            fCtx.globalAlpha = Math.max(0, Math.min(1, arena.draggedViewer === v ? 1 : v.speechScale));
+            fCtx.font = '700 ' + Math.max(10, Math.round(size * 0.32)) + 'px "JetBrains Mono", monospace';
+            fCtx.textAlign = 'center';
+            const nameMetrics = fCtx.measureText(v.name);
+            const badgeW = nameMetrics.width + 12;
+            const badgeH = Math.max(14, size * 0.38);
+            const badgeY = p.sy + size * 0.52;
 
-          fCtx.fillStyle = 'rgba(7, 8, 14, 0.88)';
-          fCtx.beginPath();
-          fCtx.roundRect(p.sx - badgeW / 2, badgeY, badgeW, badgeH, 6);
-          fCtx.fill();
-          fCtx.strokeStyle = v.color;
-          fCtx.lineWidth = 1.2;
-          fCtx.stroke();
+            fCtx.fillStyle = 'rgba(7, 8, 14, 0.88)';
+            fCtx.beginPath();
+            fCtx.roundRect(p.sx - badgeW / 2, badgeY, badgeW, badgeH, 6);
+            fCtx.fill();
+            fCtx.strokeStyle = v.color;
+            fCtx.lineWidth = 1.2;
+            fCtx.stroke();
 
-          fCtx.fillStyle = '#ffffff';
-          fCtx.fillText(v.name, p.sx, badgeY + badgeH * 0.72);
-          fCtx.restore();
+            fCtx.fillStyle = '#ffffff';
+            fCtx.fillText(v.name, p.sx, badgeY + badgeH * 0.72);
+            fCtx.restore();
+          }
 
           // SPEECH BUBBLE OVER HEAD (Foreground Canvas)
           if (v.speechScale > 0.02 && v.speech) {
@@ -2752,8 +2755,12 @@
             clearArenaViewers();
           }
           if (data.zoomDelta) {
-            arenaCam.targetZoom = Math.max(0.4, Math.min(2.5, arenaCam.targetZoom + data.zoomDelta));
+            arenaCam.targetZoom = Math.max(0.25, Math.min(2.5, arenaCam.targetZoom + data.zoomDelta));
             syncZoomUI();
+          }
+          if (data.panDelta) {
+            arenaCam.targetPanX = Math.max(-18, Math.min(18, arenaCam.targetPanX + (data.panDelta.x || 0)));
+            arenaCam.targetPanY = Math.max(-12, Math.min(12, arenaCam.targetPanY + (data.panDelta.y || 0)));
           }
           if (data.zoomReset) {
             arenaCam.targetZoom = 1.0;
@@ -2988,7 +2995,7 @@
             const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
             if (lastPinchDist && dist > 0) {
               const factor = dist / lastPinchDist;
-              arenaCam.targetZoom = Math.max(0.4, Math.min(2.5, arenaCam.targetZoom * factor));
+              arenaCam.targetZoom = Math.max(0.25, Math.min(2.5, arenaCam.targetZoom * factor));
               syncZoomUI();
             }
             lastPinchDist = dist;
