@@ -1641,7 +1641,8 @@
             speechScale: 0,
             targetViewer: null,
             interactAnim: 0,
-            wanderTimer: 999999
+            wanderTimer: 999999,
+            lastActiveAt: Date.now()
           };
           arena.viewers.push(v);
 
@@ -1662,6 +1663,7 @@
           // If real comment received for existing character, mark as real
           v.isDummy = false;
         }
+        v.lastActiveAt = Date.now();
 
         // Apply speech comment
         if (text && text.trim()) {
@@ -1725,6 +1727,26 @@
         // Production Grade: Starts clean and empty, ready for real live commenters
         updateArenaCounterUI();
       }
+
+      // Auto-remove inactive viewers after 5 minutes of no comments
+      const VIEWER_INACTIVITY_MS = 5 * 60 * 1000;
+      setInterval(() => {
+        if (!arena.viewers.length) return;
+        const now = Date.now();
+        const active = arena.viewers.filter((v) => (now - (v.lastActiveAt || now)) <= VIEWER_INACTIVITY_MS);
+        if (active.length !== arena.viewers.length) {
+          const activeSet = new Set(active);
+          if (arena.draggedViewer && !activeSet.has(arena.draggedViewer)) arena.draggedViewer = null;
+          for (const v of active) {
+            if (v.targetViewer && !activeSet.has(v.targetViewer)) v.targetViewer = null;
+          }
+          arena.viewers = active;
+          updateArenaCounterUI();
+          if (typeof mqttClient !== 'undefined' && mqttClient && mqttClient.connected && typeof TOPIC_TELEMETRY !== 'undefined') {
+            mqttClient.publish(TOPIC_TELEMETRY, JSON.stringify({ count: arena.viewers.length }), { qos: 0 });
+          }
+        }
+      }, 10000);
 
       function updateAndDrawArena(dt, t) {
         const pCol = ARENA_PALETTES[state.palette] || ARENA_PALETTES.dynamic;
