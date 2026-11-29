@@ -1,0 +1,18 @@
+{
+  "name": "MAB Studio View",
+  "short_name": "MAB View",
+  "description": "Full-Screen 3D Stream View & Live Chat Arena",
+  "start_url": "/view",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#06070c",
+  "theme_color": "#06070c",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,9 +1,9 @@
-const CACHE_NAME = 'mab-studio-v3';
+const CACHE_NAME = 'mab-studio-v4';
 const ASSETS = [
   '/remote',
-  '/obs',
+  '/view',
   '/manifest.json',
-  '/obs-manifest.json',
+  '/view-manifest.json',
   '/icon.svg'
 ];
 

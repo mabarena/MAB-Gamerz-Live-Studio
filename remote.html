@@ -318,7 +318,7 @@
         <span>✏️</span>
       </button>
 
-      <button type="button" class="btn-copy-pill" id="btn-copy-obs" title="Copy OBS URL">📋 URL</button>
+      <button type="button" class="btn-copy-pill" id="btn-copy-view" title="Copy View URL">📋 View URL</button>
 
       <button type="button" class="btn-install-pill" id="btn-install-pwa" style="display:none;" title="Install App">📲 App</button>
 
@@ -506,18 +506,17 @@
         toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
       }
 
-      // OBS URL Builder
-      function getObsUrl() {
+      // View URL Builder
+      function getViewUrl() {
         const origin = window.location.origin;
-        return `${origin}/obs?room=${encodeURIComponent(roomCode)}&clean=1`;
+        return roomCode === 'mab-arena'
+          ? `${origin}/view`
+          : `${origin}/view?room=${encodeURIComponent(roomCode)}`;
       }
 
-      const obsUrlText = document.getElementById('obs-url-text');
-      if (obsUrlText) obsUrlText.textContent = getObsUrl();
-
-      document.getElementById('btn-copy-obs').addEventListener('click', () => {
-        const url = getObsUrl();
-        navigator.clipboard.writeText(url).then(() => showToast('📋 OBS URL copied! Paste in OBS Browser Source.'))
+      document.getElementById('btn-copy-view').addEventListener('click', () => {
+        const url = getViewUrl();
+        navigator.clipboard.writeText(url).then(() => showToast('📋 View URL copied!'))
           .catch(() => {
             const ta = document.createElement('textarea');
             ta.value = url;
@@ -525,7 +524,7 @@
             ta.select();
             document.execCommand('copy');
             document.body.removeChild(ta);
-            showToast('📋 OBS URL copied!');
+            showToast('📋 View URL copied!');
           });
       });
 
@@ -719,7 +718,7 @@
       document.getElementById('btn-save-msg').addEventListener('click', () => {
         const val = document.getElementById('input-custom-msg').value.trim();
         broadcastState({ customMsg: val });
-        showToast('Subtitle updated on OBS screen');
+        showToast('Subtitle updated on View screen');
       });
 
       const savedYt = (() => { try { return localStorage.getItem('mab_remote_yt_live') || ''; } catch (e) { return ''; } })();

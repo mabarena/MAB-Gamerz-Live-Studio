@@ -1,7 +1,8 @@
 {
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/obs", "destination": "/obs.html" },
+    { "source": "/view", "destination": "/view.html" },
+    { "source": "/obs", "destination": "/view.html" },
     { "source": "/remote", "destination": "/index.html" }
   ]
 }
