@@ -2,7 +2,7 @@
   "name": "MAB Gamerz Live Studio",
   "short_name": "MAB Studio",
   "description": "Full-Screen 3D Stream Overlay & Live Chat Arena for OBS",
-  "start_url": "/obs",
+  "start_url": "/obs?clean=1",
   "scope": "/",
   "display": "standalone",
   "background_color": "#06070c",

@@ -789,7 +789,9 @@
           if ([0, 3, 5, 10].includes(t)) state.timerMin = t;
         }
         if (p.has('msg')) state.customMsg = p.get('msg').slice(0, 70);
-        if (p.get('clean') === '1') state.clean = true;
+        if (p.get('clean') === '1' || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+          state.clean = true;
+        }
         if (p.has('yt')) state.ytLive = p.get('yt');
       }
 
