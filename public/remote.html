@@ -394,12 +394,6 @@
       <input type="text" id="input-yt-live" class="text-box" placeholder="Video ID, Live URL or @Channel" />
       <button type="button" class="action-btn" id="btn-connect-yt">Connect</button>
     </div>
-    <div class="input-row" style="margin-top: 8px;">
-      <input type="password" id="input-yt-api-key" class="text-box" placeholder="Optional: YouTube Data API v3 Key (Hybrid Mode)" />
-    </div>
-    <div id="yt-mode-info" style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">
-      Hybrid: Official API (with key) + Free Continuation Backup
-    </div>
     <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--card-border);">
       <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 6px; font-weight: 600;">
         💬 Send 3D Chat / Test Comment (Instant):
@@ -683,25 +677,6 @@
           document.getElementById('yt-status').textContent = 'Connected: ' + state.ytLive.slice(0, 14);
           document.getElementById('yt-status').style.color = '#22d3ee';
         }
-        const ytKeyInput = document.getElementById('input-yt-api-key');
-        if (ytKeyInput && document.activeElement !== ytKeyInput && state.ytApiKey !== undefined) {
-          ytKeyInput.value = state.ytApiKey || '';
-        }
-        const ytModeInfo = document.getElementById('yt-mode-info');
-        if (ytModeInfo) {
-          if (state.ytChatSource === 'api') {
-            ytModeInfo.textContent = 'Active Mode: Official YouTube Data API v3';
-            ytModeInfo.style.color = '#10b981';
-          } else if (state.ytChatSource === 'scraper') {
-            ytModeInfo.textContent = state.ytApiKey
-              ? 'Active Mode: Free Continuation Backup (API fallback)'
-              : 'Active Mode: Free Unlimited Continuation Scraper';
-            ytModeInfo.style.color = '#22d3ee';
-          } else {
-            ytModeInfo.textContent = 'Hybrid: Official API (with key) + Free Continuation Backup';
-            ytModeInfo.style.color = 'var(--text-muted)';
-          }
-        }
       }
 
       // Button Handlers
@@ -728,10 +703,8 @@
 
       document.getElementById('btn-connect-yt').addEventListener('click', () => {
         const val = document.getElementById('input-yt-live').value.trim();
-        const keyEl = document.getElementById('input-yt-api-key');
-        const apiKey = keyEl ? keyEl.value.trim() : '';
         if (!val) { showToast('Please enter YouTube Video ID or URL'); return; }
-        broadcastState({ ytLive: val, ytApiKey: apiKey });
+        broadcastState({ ytLive: val });
         showToast('Connecting YouTube Live Chat...');
       });
 
